@@ -5,6 +5,7 @@ import java.util.Set;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,13 +25,11 @@ import com.findimo.api.Repository.UsuarioRepository;
 @RequestMapping("/api/usuarios/favoritos")
 public class FavoritosCuentaController {
 
-    private final UsuarioRepository usuarios;
-    private final PropiedadRepository propiedades;
+    @Autowired
+    private UsuarioRepository usuarios;
 
-    public FavoritosCuentaController(UsuarioRepository usuarios, PropiedadRepository propiedades) {
-        this.usuarios = usuarios;
-        this.propiedades = propiedades;
-    }
+    @Autowired
+    private PropiedadRepository propiedades;
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -47,15 +46,16 @@ public class FavoritosCuentaController {
     public ResponseEntity<Void> guardar(@PathVariable("idPropiedad") Long idPropiedad,
             @RequestParam("cuenta") Long cuenta, @RequestParam("activo") boolean activo, HttpServletRequest request) {
         Long id = verificarCuenta(cuenta, request);
-        var usuario = usuarios.findByIdUsuario(id)
+        var usuario = usuarios.bloquearPorId(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         if (activo) {
-            if (!propiedades.existsById(idPropiedad)) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            var propiedad = propiedades.findById(idPropiedad)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            if (!usuario.getPropiedadesFavoritas().contains(idPropiedad)) {
+                usuario.getFavoritos().add(propiedad);
             }
-            usuario.getPropiedadesFavoritas().add(idPropiedad);
         } else {
-            usuario.getPropiedadesFavoritas().remove(idPropiedad);
+            usuario.getFavoritos().removeIf(propiedad -> idPropiedad.equals(propiedad.getIdPropiedad()));
         }
         return ResponseEntity.noContent().build();
     }

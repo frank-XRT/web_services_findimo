@@ -1,18 +1,22 @@
 package com.findimo.api.Controller;
 
 import java.util.List;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import com.findimo.api.Repository.PerfilArrendadorRepository;
-import com.findimo.api.Repository.CatalogoPropiedadRepository;
+import com.findimo.api.Dto.CatalogosDto;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,12 +37,22 @@ public class PropiedadController {
 	@Autowired
 	private PerfilArrendadorRepository arrendadores;
 
-	@Autowired
-	private CatalogoPropiedadRepository catalogo;
+	@Value("${FINDIMO_GOOGLE_MAPS_KEY:}")
+	private String claveGoogleMaps;
+
+	@Value("${FINDIMO_GOOGLE_MAPS_MAP_ID:DEMO_MAP_ID}")
+	private String idMapa;
+
+	@GetMapping("/mapa")
+	public Map<String, String> configuracionMapa() {
+		return Map.of("clave", claveGoogleMaps, "idMapa", idMapa);
+	}
 
 	@GetMapping("/catalogos")
-	public CatalogoPropiedadRepository.Catalogos obtenerCatalogos() {
-		return catalogo.obtener();
+	public ResponseEntity<CatalogosDto> obtenerCatalogos() {
+		return ResponseEntity.ok()
+				.header("Vercel-CDN-Cache-Control", "max-age=3600")
+				.body(propiedadService.obtenerCatalogos());
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -73,16 +87,16 @@ public class PropiedadController {
 		if (sesion == null || !(sesion.getAttribute(UsuarioController.USUARIO_EN_SESION) instanceof Long cuenta)) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
 		}
-		var arrendador = arrendadores.findByUsuario_IdUsuario(cuenta)
+		var arrendador = arrendadores.buscarPorUsuario(cuenta)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
 		return arrendador.getIdPerfilArrendador();
 	}
 
 	@GetMapping
-	public List<PropiedadResponseDto> obtenerTodas() {
-
-		List<PropiedadResponseDto> propiedades = propiedadService.obtenerTodas();
-
-		return propiedades;
+	public ResponseEntity<List<PropiedadResponseDto>> obtenerTodas(
+			@RequestParam(defaultValue = "false") boolean actualizar) {
+		return ResponseEntity.ok()
+				.header("Vercel-CDN-Cache-Control", actualizar ? "no-store" : "max-age=60")
+				.body(propiedadService.obtenerTodas());
 	}
 }

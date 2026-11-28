@@ -6,6 +6,7 @@ import com.findimo.api.Dto.RegistroUsuarioRequestDto;
 import com.findimo.api.Dto.RegistroUsuarioResponseDto;
 
 public interface UsuarioService {
+	void reservarCorreoDisponible(String correo);
 	RegistroUsuarioResponseDto registrarUsuario(RegistroUsuarioRequestDto dto);
 	RegistroUsuarioResponseDto iniciarSesion(LoginRequestDto dto);
 	void actualizarContrasenaPropia(Long cuenta, String contrasena);

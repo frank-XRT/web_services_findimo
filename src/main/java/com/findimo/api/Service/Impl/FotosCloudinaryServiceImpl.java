@@ -1,4 +1,6 @@
-package com.findimo.api.Service;
+package com.findimo.api.Service.Impl;
+
+import com.findimo.api.Service.FotosCloudinaryService;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -12,18 +14,18 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
-@Component
+@Service
 @Profile("cloud")
-public class FotosCloudinary {
+public class FotosCloudinaryServiceImpl implements FotosCloudinaryService {
     private final RestClient cliente;
 
-    public FotosCloudinary(@Value("${CLOUDINARY_CLOUD_NAME:}") String nube,
+    public FotosCloudinaryServiceImpl(@Value("${CLOUDINARY_CLOUD_NAME:}") String nube,
             @Value("${CLOUDINARY_API_KEY:}") String clave,
             @Value("${CLOUDINARY_API_SECRET:}") String secreto) {
         if (nube.isBlank() || clave.isBlank() || secreto.isBlank()) {
@@ -33,7 +35,7 @@ public class FotosCloudinary {
         if (!nube.matches("[a-zA-Z0-9_-]+")) {
             throw new IllegalArgumentException("El nombre de la nube de Cloudinary no es válido.");
         }
-        var solicitudes = new SimpleClientHttpRequestFactory();
+        SimpleClientHttpRequestFactory solicitudes = new SimpleClientHttpRequestFactory();
         solicitudes.setConnectTimeout(Duration.ofSeconds(8));
         solicitudes.setReadTimeout(Duration.ofSeconds(30));
         cliente = RestClient.builder().requestFactory(solicitudes)
@@ -42,20 +44,22 @@ public class FotosCloudinary {
                 .build();
     }
 
+    @Override
     public boolean configurado() {
         return cliente != null;
     }
 
+    @Override
     public String guardar(String id, String formato, byte[] foto) {
         if (cliente == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "La subida de fotos todavía no está configurada.");
         }
-        var datos = new LinkedMultiValueMap<String, String>();
+        LinkedMultiValueMap<String, String> datos = new LinkedMultiValueMap<String, String>();
         datos.add("public_id", id);
         datos.add("overwrite", "false");
         datos.add("file", "data:image/" + formato + ";base64," + Base64.getEncoder().encodeToString(foto));
         try {
-            var respuesta = cliente.post().uri("/upload").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+            Map<String, Object> respuesta = cliente.post().uri("/upload").contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .body(datos).retrieve().body(new ParameterizedTypeReference<Map<String, Object>>() {});
             if (respuesta != null && respuesta.get("secure_url") instanceof String url
                     && "https".equals(URI.create(url).getScheme())) {
@@ -67,9 +71,12 @@ public class FotosCloudinary {
         throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se recibió la URL de la foto.");
     }
 
+    @Override
     public void quitar(String id) {
-        if (cliente == null) return;
-        var datos = new LinkedMultiValueMap<String, String>();
+        if (cliente == null) {
+            return;
+        }
+        LinkedMultiValueMap<String, String> datos = new LinkedMultiValueMap<String, String>();
         datos.add("public_id", id);
         cliente.post().uri("/destroy").contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(datos).retrieve().toBodilessEntity();

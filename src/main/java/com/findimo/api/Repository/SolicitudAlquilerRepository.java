@@ -10,37 +10,56 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.findimo.api.Entity.SolicitudAlquilerEntity;
-import com.findimo.api.Entity.SolicitudAlquilerEntity.Reserva;
 
 @Repository
 public interface SolicitudAlquilerRepository
         extends JpaRepository<SolicitudAlquilerEntity, Long> {
 
-    boolean existsByPropiedad_IdPropiedadAndReserva(Long idPropiedad, Reserva reserva);
+    @Query("""
+            SELECT CASE WHEN COUNT(solicitud) > 0 THEN true ELSE false END
+            FROM SolicitudAlquilerEntity solicitud
+            WHERE solicitud.propiedad.idPropiedad = :idPropiedad
+              AND solicitud.estado = :estado
+            """)
+    boolean existeReserva(@Param("idPropiedad") Long idPropiedad, @Param("estado") String estado);
 
-    @Query("select s.propiedad.idPropiedad from SolicitudAlquilerEntity s where s.reserva = :reserva")
-    List<Long> idsPropiedadesPorReserva(@Param("reserva") Reserva reserva);
+    @Query("""
+            SELECT solicitud.propiedad.idPropiedad
+            FROM SolicitudAlquilerEntity solicitud
+            WHERE solicitud.estado = :estado
+            """)
+    List<Long> idsPropiedadesPorReserva(@Param("estado") String estado);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<SolicitudAlquilerEntity> findByIdSolicitudAlquiler(Long idSolicitudAlquiler);
+    @Query("""
+            SELECT solicitud
+            FROM SolicitudAlquilerEntity solicitud
+            WHERE solicitud.idSolicitudAlquiler = :idSolicitudAlquiler
+            """)
+    Optional<SolicitudAlquilerEntity> bloquearPorId(@Param("idSolicitudAlquiler") Long idSolicitudAlquiler);
 
     @Query("""
-            select s from SolicitudAlquilerEntity s
-            where s.perfilEstudiante.idPerfilEstudiante = :estudiante and s.propiedad.idPropiedad = :propiedad
-            and s.estado in :estados and (s.reserva is null or s.reserva <> :finalizada)
-            order by s.idSolicitudAlquiler
+            SELECT solicitud
+            FROM SolicitudAlquilerEntity solicitud
+            WHERE solicitud.perfilEstudiante.idPerfilEstudiante = :estudiante
+              AND solicitud.propiedad.idPropiedad = :propiedad
+              AND solicitud.estado NOT IN ('CANCELADA', 'FINALIZADA')
+            ORDER BY solicitud.idSolicitudAlquiler
             """)
     List<SolicitudAlquilerEntity> buscarSolicitudesVigentes(@Param("estudiante") Long estudiante,
-            @Param("propiedad") Long propiedad, @Param("estados") List<String> estados,
-            @Param("finalizada") Reserva finalizada);
+            @Param("propiedad") Long propiedad);
 
     @Query("""
-            select s from SolicitudAlquilerEntity s
-            join fetch s.perfilEstudiante e join fetch e.usuario estudiante
-            join fetch s.propiedad p
-            join fetch p.perfilArrendador a join fetch a.usuario arrendador
-            where estudiante.idUsuario = :cuenta or arrendador.idUsuario = :cuenta
-            order by s.idSolicitudAlquiler desc
+            SELECT solicitud
+            FROM SolicitudAlquilerEntity solicitud
+            JOIN FETCH solicitud.perfilEstudiante perfilEstudiante
+            JOIN FETCH perfilEstudiante.usuario estudiante
+            JOIN FETCH solicitud.propiedad propiedad
+            JOIN FETCH propiedad.perfilArrendador perfilArrendador
+            JOIN FETCH perfilArrendador.usuario arrendador
+            WHERE estudiante.idUsuario = :cuenta
+              OR arrendador.idUsuario = :cuenta
+            ORDER BY solicitud.idSolicitudAlquiler DESC
             """)
     List<SolicitudAlquilerEntity> listarConversaciones(@Param("cuenta") Long cuenta);
 

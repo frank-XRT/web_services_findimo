@@ -5,8 +5,6 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -18,48 +16,6 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "tt_solicitud_alquiler", schema = "findimo")
 public class SolicitudAlquilerEntity {
-    public enum Situacion {
-        PENDIENTE, ACEPTADA, CANCELADA
-    }
-
-    public enum Reserva { PENDIENTE, CONFIRMADA, RECHAZADA, FINALIZADA }
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "estado_reserva", length = 12)
-    private Reserva reserva;
-
-    @Column(name = "reserva_iniciada_por_arrendador", nullable = false)
-    private boolean reservaIniciadaPorArrendador;
-
-    public boolean isReservaIniciadaPorArrendador() {
-        return reservaIniciadaPorArrendador;
-    }
-
-    public void iniciarReserva(boolean arrendador) {
-        reserva = Reserva.PENDIENTE;
-        reservaIniciadaPorArrendador = arrendador;
-    }
-
-    @Column(name = "reserva_finalizada_en")
-    private Instant reservaFinalizadaEn;
-
-    public Instant getReservaFinalizadaEn() {
-        return reservaFinalizadaEn;
-    }
-
-    public void finalizarReserva() {
-        reserva = Reserva.FINALIZADA;
-        reservaFinalizadaEn = Instant.now();
-    }
-
-    public Reserva getReserva() {
-        return reserva;
-    }
-
-    public void setReserva(Reserva reserva) {
-        this.reserva = reserva;
-    }
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "IDSOLICITUDALQUILER")
@@ -74,10 +30,16 @@ public class SolicitudAlquilerEntity {
     private PropiedadEntity propiedad;
 
     @Column(name = "ESTADO", nullable = false)
-    private String estado = Situacion.PENDIENTE.name();
+    private String estado = "PENDIENTE";
 
     @Column(name = "FECHACREACION", insertable = false, updatable = false)
     private LocalDateTime fechaCreacion;
+
+    @Column(name = "reserva_iniciada_por_arrendador", nullable = false)
+    private boolean reservaIniciadaPorArrendador;
+
+    @Column(name = "reserva_finalizada_en")
+    private Instant reservaFinalizadaEn;
 
     public SolicitudAlquilerEntity() {
     }
@@ -106,16 +68,12 @@ public class SolicitudAlquilerEntity {
         this.propiedad = propiedad;
     }
 
-    public Situacion getSituacion() {
+    public String getSituacion() {
         return switch (estado) {
-            case "ACEPTADA" -> Situacion.ACEPTADA;
-            case "RECHAZADA", "CANCELADA", "false" -> Situacion.CANCELADA;
-            default -> Situacion.PENDIENTE;
+            case "ACEPTADA", "CONFIRMADA", "FINALIZADA" -> "ACEPTADA";
+            case "CANCELADA" -> "CANCELADA";
+            default -> "PENDIENTE";
         };
-    }
-
-    public void resolver(Situacion decision) {
-        estado = decision.name();
     }
 
     public LocalDateTime getFechaCreacion() {
@@ -125,4 +83,35 @@ public class SolicitudAlquilerEntity {
     public void setFechaCreacion(LocalDateTime fechaCreacion) {
         this.fechaCreacion = fechaCreacion;
     }
+
+    public boolean isReservaIniciadaPorArrendador() {
+        return reservaIniciadaPorArrendador;
+    }
+
+    public Instant getReservaFinalizadaEn() {
+        return reservaFinalizadaEn;
+    }
+
+    public String getReserva() {
+        return switch (estado) {
+            case "RESERVA_PENDIENTE" -> "PENDIENTE";
+            case "CONFIRMADA", "RECHAZADA", "FINALIZADA" -> estado;
+            default -> null;
+        };
+    }
+
+    public void setEstado(String estado) {
+        this.estado = estado;
+    }
+
+    public void iniciarReserva(boolean arrendador) {
+        estado = "RESERVA_PENDIENTE";
+        reservaIniciadaPorArrendador = arrendador;
+    }
+
+    public void finalizarReserva() {
+        estado = "FINALIZADA";
+        reservaFinalizadaEn = Instant.now();
+    }
+
 }

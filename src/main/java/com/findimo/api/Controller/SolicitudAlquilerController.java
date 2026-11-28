@@ -34,7 +34,7 @@ public class SolicitudAlquilerController {
         if (dto.getIdPerfilEstudiante() == null || dto.getIdPropiedad() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        if (!perfiles.existsByIdPerfilEstudianteAndUsuario_IdUsuario(dto.getIdPerfilEstudiante(), cuenta)) {
+        if (!perfiles.perteneceAlUsuario(dto.getIdPerfilEstudiante(), cuenta)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return solicitudAlquilerService.registrarSolicitud(dto);

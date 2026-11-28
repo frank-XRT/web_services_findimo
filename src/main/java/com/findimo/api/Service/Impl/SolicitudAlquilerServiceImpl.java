@@ -10,11 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.findimo.api.Dto.SolicitudAlquilerRequestDto;
 import com.findimo.api.Dto.SolicitudAlquilerResponseDto;
+import com.findimo.api.Entity.PerfilArrendadorEntity;
 import com.findimo.api.Entity.PerfilEstudianteEntity;
 import com.findimo.api.Entity.PropiedadEntity;
 import com.findimo.api.Entity.SolicitudAlquilerEntity;
-import com.findimo.api.Entity.SolicitudAlquilerEntity.Situacion;
-import com.findimo.api.Entity.SolicitudAlquilerEntity.Reserva;
+import com.findimo.api.Entity.UsuarioEntity;
 import com.findimo.api.Repository.PerfilEstudianteRepository;
 import com.findimo.api.Repository.PropiedadRepository;
 import com.findimo.api.Repository.SolicitudAlquilerRepository;
@@ -36,27 +36,52 @@ public class SolicitudAlquilerServiceImpl implements SolicitudAlquilerService {
     @Transactional
     public SolicitudAlquilerResponseDto registrarSolicitud(SolicitudAlquilerRequestDto dto) {
 
-        PerfilEstudianteEntity perfilEstudiante = perfilEstudianteRepository.findByIdPerfilEstudiante(dto.getIdPerfilEstudiante())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Long idPerfilEstudiante = dto.getIdPerfilEstudiante();
+        Long idPropiedad = dto.getIdPropiedad();
 
-        PropiedadEntity propiedad = propiedadRepository.findByIdPropiedad(dto.getIdPropiedad())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var arrendador = propiedad.getPerfilArrendador();
-        if (arrendador != null && arrendador.getUsuario() != null
-                && arrendador.getUsuario().getIdUsuario().equals(perfilEstudiante.getUsuario().getIdUsuario())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes solicitar una vivienda propia.");
+        PerfilEstudianteEntity perfilEstudiante = perfilEstudianteRepository
+                .bloquearPorId(idPerfilEstudiante).orElse(null);
+        if (perfilEstudiante == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        var existente = solicitudAlquilerRepository
-                .buscarSolicitudesVigentes(
-                        dto.getIdPerfilEstudiante(), dto.getIdPropiedad(), List.of("PENDIENTE", "ACEPTADA", "true"), Reserva.FINALIZADA).stream().findFirst();
-        if (existente.isPresent()) {
-            return convertir(existente.get());
+
+        PropiedadEntity propiedad = propiedadRepository.bloquearPorId(idPropiedad).orElse(null);
+        if (propiedad == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        if (propiedad.getPerfilArrendador() == null || propiedad.getPerfilArrendador().getUsuario() == null) {
+
+        PerfilArrendadorEntity perfilArrendador = propiedad.getPerfilArrendador();
+        UsuarioEntity arrendador = null;
+        if (perfilArrendador != null) {
+            arrendador = perfilArrendador.getUsuario();
+        }
+
+        if (arrendador != null) {
+            Long idArrendador = arrendador.getIdUsuario();
+            Long idEstudiante = perfilEstudiante.getUsuario().getIdUsuario();
+            if (idArrendador.equals(idEstudiante)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes solicitar una vivienda propia.");
+            }
+        }
+
+        List<SolicitudAlquilerEntity> solicitudes = solicitudAlquilerRepository.buscarSolicitudesVigentes(
+                idPerfilEstudiante, idPropiedad);
+        if (!solicitudes.isEmpty()) {
+            SolicitudAlquilerEntity solicitudExistente = solicitudes.get(0);
+            return convertir(solicitudExistente);
+        }
+
+        if (arrendador == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La vivienda no tiene un arrendador asociado.");
         }
-        if (!Boolean.TRUE.equals(propiedad.getEstado())
-                || solicitudAlquilerRepository.existsByPropiedad_IdPropiedadAndReserva(dto.getIdPropiedad(), Reserva.CONFIRMADA)) {
+
+        if (!Boolean.TRUE.equals(propiedad.getEstado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La vivienda no está disponible.");
+        }
+
+        boolean reservada = solicitudAlquilerRepository
+                .existeReserva(idPropiedad, "CONFIRMADA");
+        if (reservada) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La vivienda no está disponible.");
         }
 
@@ -64,18 +89,21 @@ public class SolicitudAlquilerServiceImpl implements SolicitudAlquilerService {
         solicitud.setPerfilEstudiante(perfilEstudiante);
         solicitud.setPropiedad(propiedad);
 
-        return convertir(solicitudAlquilerRepository.save(solicitud));
+        SolicitudAlquilerEntity solicitudGuardada = solicitudAlquilerRepository.save(solicitud);
+        return convertir(solicitudGuardada);
     }
 
-    private SolicitudAlquilerResponseDto convertir(SolicitudAlquilerEntity solicitudGuardada) {
+    private SolicitudAlquilerResponseDto convertir(SolicitudAlquilerEntity solicitud) {
+        Long idPerfilEstudiante = solicitud.getPerfilEstudiante().getIdPerfilEstudiante();
+        Long idPropiedad = solicitud.getPropiedad().getIdPropiedad();
+        boolean activa = !"CANCELADA".equals(solicitud.getSituacion());
 
-        SolicitudAlquilerResponseDto response = new SolicitudAlquilerResponseDto();
-        response.setIdSolicitudAlquiler(solicitudGuardada.getIdSolicitudAlquiler());
-        response.setIdPerfilEstudiante(solicitudGuardada.getPerfilEstudiante().getIdPerfilEstudiante());
-        response.setIdPropiedad(solicitudGuardada.getPropiedad().getIdPropiedad());
-        response.setEstado(solicitudGuardada.getSituacion() != Situacion.CANCELADA);
-        response.setFechaCreacion(solicitudGuardada.getFechaCreacion());
-
-        return response;
+        SolicitudAlquilerResponseDto respuesta = new SolicitudAlquilerResponseDto();
+        respuesta.setIdSolicitudAlquiler(solicitud.getIdSolicitudAlquiler());
+        respuesta.setIdPerfilEstudiante(idPerfilEstudiante);
+        respuesta.setIdPropiedad(idPropiedad);
+        respuesta.setEstado(activa);
+        respuesta.setFechaCreacion(solicitud.getFechaCreacion());
+        return respuesta;
     }
 }

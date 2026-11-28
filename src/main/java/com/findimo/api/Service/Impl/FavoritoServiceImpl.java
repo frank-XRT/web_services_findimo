@@ -38,7 +38,7 @@ public class FavoritoServiceImpl implements FavoritoService {
                 propiedadRepository.getReferenceById(dto.getIdPropiedad());
 
         FavoritoEntity favorito =
-                favoritoRepository.findByPerfilEstudianteAndPropiedad(
+                favoritoRepository.buscarPorEstudianteYPropiedad(
                         perfilEstudiante,
                         propiedad
                 );
@@ -99,7 +99,7 @@ public class FavoritoServiceImpl implements FavoritoService {
                 perfilEstudianteRepository.getReferenceById(idPerfilEstudiante);
 
         List<FavoritoEntity> favoritos =
-                favoritoRepository.findByPerfilEstudianteAndEstadoTrue(
+                favoritoRepository.listarActivosPorEstudiante(
                         perfilEstudiante
                 );
 

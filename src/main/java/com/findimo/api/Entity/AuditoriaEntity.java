@@ -36,11 +36,7 @@ public class AuditoriaEntity {
     @Column(name = "DATOSNUEVOS", columnDefinition = "jsonb")
     private Map<String, Object> datosNuevos;
 
-    @Column(
-            name = "FECHAREGISTRO",
-            insertable = false,
-            updatable = false
-    )
+    @Column(name = "FECHAREGISTRO", insertable = false, updatable = false)
     private LocalDateTime fechaRegistro;
 
     @Column(name = "ESTADO", nullable = false)

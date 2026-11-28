@@ -37,10 +37,6 @@ public class ResenaEntity {
     @JoinColumn(name = "idsolicitudalquiler")
     private SolicitudAlquilerEntity solicitudAlquiler;
 
-    public void setSolicitudAlquiler(SolicitudAlquilerEntity solicitudAlquiler) {
-        this.solicitudAlquiler = solicitudAlquiler;
-    }
-
     @Column(name = "CALIFICACION", nullable = false)
     private Integer calificacion;
 
@@ -86,6 +82,10 @@ public class ResenaEntity {
 
     public void setUsuarioObjetivo(UsuarioEntity usuarioObjetivo) {
         this.usuarioObjetivo = usuarioObjetivo;
+    }
+
+    public void setSolicitudAlquiler(SolicitudAlquilerEntity solicitudAlquiler) {
+        this.solicitudAlquiler = solicitudAlquiler;
     }
 
     public Integer getCalificacion() {

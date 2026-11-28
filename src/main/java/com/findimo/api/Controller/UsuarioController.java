@@ -49,7 +49,23 @@ public class UsuarioController {
         }
     }
 
-    public record ContrasenaPropia(String contrasena) {}
+    // cambiar contrasenia
+
+    public static class ContrasenaPropia {
+
+        private String contrasena;
+
+        public ContrasenaPropia() {
+        }
+
+        public String getContrasena() {
+            return contrasena;
+        }
+
+        public void setContrasena(String contrasena) {
+            this.contrasena = contrasena;
+        }
+    }
 
     @PatchMapping("/contrasena")
     public ResponseEntity<Void> actualizarContrasena(@RequestBody ContrasenaPropia datos, HttpServletRequest request) {
@@ -57,7 +73,7 @@ public class UsuarioController {
         if (sesion == null || !(sesion.getAttribute(USUARIO_EN_SESION) instanceof Long cuenta)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        usuarioService.actualizarContrasenaPropia(cuenta, datos.contrasena());
+        usuarioService.actualizarContrasenaPropia(cuenta, datos.getContrasena());
         return ResponseEntity.noContent().build();
     }
 
@@ -78,10 +94,11 @@ public class UsuarioController {
         }
         return ResponseEntity.noContent().build();
     }
-
+    // GUARDAR USUARIO EN LA SESIÓN
     private void iniciarSesionHttp(HttpServletRequest request, RegistroUsuarioResponseDto usuario) {
         HttpSession sesion = request.getSession(true);
         request.changeSessionId();
-        sesion.setAttribute(USUARIO_EN_SESION, usuario.getIdUsuario());
+        Long idUsuario = usuario.getIdUsuario();
+        sesion.setAttribute(USUARIO_EN_SESION, idUsuario);
     }
 }

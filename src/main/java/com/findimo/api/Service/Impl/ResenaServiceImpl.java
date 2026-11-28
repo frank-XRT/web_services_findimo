@@ -1,5 +1,6 @@
 package com.findimo.api.Service.Impl;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.findimo.api.Dto.ResenaRequestDto;
 import com.findimo.api.Dto.ResenaResponseDto;
 import com.findimo.api.Dto.ResenasPerfilDto;
+import com.findimo.api.Entity.PerfilArrendadorEntity;
 import com.findimo.api.Entity.PropiedadEntity;
 import com.findimo.api.Entity.ResenaEntity;
 import com.findimo.api.Entity.UsuarioEntity;
@@ -32,28 +34,40 @@ public class ResenaServiceImpl implements ResenaService {
     @Override
     @Transactional(readOnly = true)
     public List<ResenaResponseDto> listarResenasPorPropiedad(Long idPropiedad) {
-        return resenaRepository.findByPropiedad_IdPropiedadAndUsuarioObjetivoIsNullAndEstadoTrueOrderByIdResenaDesc(idPropiedad)
-                .stream().map(this::convertir).toList();
+        List<ResenaEntity> resenas = resenaRepository.listarDePropiedad(idPropiedad);
+        return convertirLista(resenas);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ResenaResponseDto> listarResenasDelArrendador(Long idPropiedad) {
-        var propietario = propiedadRepository.findById(idPropiedad)
-                .map(PropiedadEntity::getPerfilArrendador)
-                .map(perfil -> perfil.getUsuario());
-        return propietario.map(usuario -> resenaRepository
-                .listarResenasDelArrendador(usuario.getIdUsuario())
-                .stream().map(this::convertir).toList()).orElseGet(List::of);
+        PropiedadEntity propiedad = propiedadRepository.findById(idPropiedad).orElse(null);
+        if (propiedad == null) {
+            return List.of();
+        }
+
+        PerfilArrendadorEntity perfil = propiedad.getPerfilArrendador();
+        if (perfil == null) {
+            return List.of();
+        }
+
+        UsuarioEntity arrendador = perfil.getUsuario();
+        if (arrendador == null) {
+            return List.of();
+        }
+
+        Long idArrendador = arrendador.getIdUsuario();
+        List<ResenaEntity> resenas = resenaRepository.listarResenasDelArrendador(idArrendador);
+        return convertirLista(resenas);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ResenasPerfilDto listarResenasDePerfil(Long idUsuario) {
-        var recibidas = resenaRepository.findByUsuarioObjetivo_IdUsuarioAndEstadoTrueOrderByIdResenaDesc(idUsuario)
-                .stream().map(this::convertir).toList();
-        var escritas = resenaRepository.findByUsuarioAutor_IdUsuarioAndEstadoTrueOrderByIdResenaDesc(idUsuario)
-                .stream().map(this::convertir).toList();
+        List<ResenaEntity> resenasRecibidas = resenaRepository.listarRecibidas(idUsuario);
+        List<ResenaEntity> resenasEscritas = resenaRepository.listarEscritas(idUsuario);
+        List<ResenaResponseDto> recibidas = convertirLista(resenasRecibidas);
+        List<ResenaResponseDto> escritas = convertirLista(resenasEscritas);
         return new ResenasPerfilDto(recibidas, escritas);
     }
 
@@ -83,7 +97,16 @@ public class ResenaServiceImpl implements ResenaService {
         resena.setComentario(dto.getComentario());
         resena.setEstado(true);
 
-        return convertir(resenaRepository.save(resena));
+        ResenaEntity resenaGuardada = resenaRepository.save(resena);
+        return convertir(resenaGuardada);
+    }
+
+    private List<ResenaResponseDto> convertirLista(List<ResenaEntity> resenas) {
+        List<ResenaResponseDto> resultado = new ArrayList<>();
+        for (ResenaEntity resena : resenas) {
+            resultado.add(convertir(resena));
+        }
+        return List.copyOf(resultado);
     }
 
     private ResenaResponseDto convertir(ResenaEntity resena) {

@@ -14,7 +14,6 @@ import com.findimo.api.Repository.PerfilEstudianteRepository;
 import com.findimo.api.Repository.RolRepository;
 import com.findimo.api.Repository.UsuarioRepository;
 import com.findimo.api.Service.AuditoriaService;
-import com.findimo.api.Service.AdministradorService;
 import com.findimo.api.Service.UsuarioService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -22,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -40,22 +40,28 @@ public class UsuarioServiceImpl implements UsuarioService {
     @Autowired
     private AuditoriaService auditoriaService;
     @Autowired
-    private AdministradorService administrador;
-    @Autowired
-    private PasswordEncoder claves;
+    private PasswordEncoder codificadorContrasenas;
+
+    @Override
+    public void reservarCorreoDisponible(String correo) {
+        if (correo == null || correo.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa un correo.");
+        }
+        usuarioRepository.bloquearCorreo(correo);
+        if (usuarioRepository.correoRegistrado(correo)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado.");
+        }
+    }
 
     @Override
     @Transactional
     public RegistroUsuarioResponseDto registrarUsuario(RegistroUsuarioRequestDto dto) {
-        if (!"ESTUDIANTE".equals(dto.getNombreRol()) && !"ARRENDADOR".equals(dto.getNombreRol())) {
+        String nombreRol = dto.getNombreRol();
+        if (!"ESTUDIANTE".equals(nombreRol) && !"ARRENDADOR".equals(nombreRol)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol de registro inválido.");
         }
-        if (dto.getCorreoElectronico() != null
-                && AdministradorService.CORREO_SUPREMO.equalsIgnoreCase(dto.getCorreoElectronico().strip())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Este correo está reservado para administración.");
-        }
-        administrador.reservarCorreoDisponible(dto.getCorreoElectronico());
-        RolEntity rol = rolRepository.findByNombreRol(dto.getNombreRol());
+        reservarCorreoDisponible(dto.getCorreoElectronico());
+        RolEntity rol = rolRepository.buscarPorNombre(nombreRol);
 
         UsuarioEntity usuario = new UsuarioEntity();
         usuario.setRol(rol);
@@ -64,20 +70,18 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (!admiteBCrypt(contrasena)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa una contraseña de hasta 72 bytes.");
         }
-        usuario.setContrasena(claves.encode(contrasena));
+        usuario.setContrasena(codificadorContrasenas.encode(contrasena));
         usuario.setNombre(dto.getNombre());
         usuario.setApellido(dto.getApellido());
         usuario.setTelefono(dto.getTelefono());
 
         UsuarioEntity usuarioGuardado = usuarioRepository.save(usuario);
 
-        RegistroUsuarioResponseDto response = new RegistroUsuarioResponseDto();
-        response.setIdUsuario(usuarioGuardado.getIdUsuario());
-        response.setNombre(usuarioGuardado.getNombre());
-        response.setApellido(usuarioGuardado.getApellido());
-        response.setCorreoElectronico(usuarioGuardado.getCorreoElectronico());
-        response.setTelefono(usuarioGuardado.getTelefono());
-        response.setNombreRol(rol != null ? rol.getNombreRol() : dto.getNombreRol());
+        RegistroUsuarioResponseDto respuesta = crearRespuesta(usuarioGuardado);
+        if (rol != null) {
+            nombreRol = rol.getNombreRol();
+        }
+        respuesta.setNombreRol(nombreRol);
 
         Map<String, Object> datosNuevos = new LinkedHashMap<>();
         datosNuevos.put("idUsuario", usuarioGuardado.getIdUsuario());
@@ -85,33 +89,33 @@ public class UsuarioServiceImpl implements UsuarioService {
         datosNuevos.put("apellido", usuarioGuardado.getApellido());
         datosNuevos.put("correoElectronico", usuarioGuardado.getCorreoElectronico());
         datosNuevos.put("telefono", usuarioGuardado.getTelefono());
-        datosNuevos.put("nombreRol", rol != null ? rol.getNombreRol() : dto.getNombreRol());
+        datosNuevos.put("nombreRol", nombreRol);
 
-        if (dto.getNombreRol() != null && dto.getNombreRol().equalsIgnoreCase("ESTUDIANTE")) {
+        if ("ESTUDIANTE".equals(dto.getNombreRol())) {
             PerfilEstudianteEntity perfilEstudiante = new PerfilEstudianteEntity();
             perfilEstudiante.setUsuario(usuarioGuardado);
             perfilEstudiante.setNombreUniversidad(dto.getNombreUniversidad());
             perfilEstudiante.setPresupuestoMaximo(dto.getPresupuestoMaximo());
 
             PerfilEstudianteEntity perfilGuardado = perfilEstudianteRepository.save(perfilEstudiante);
-            response.setIdPerfilEstudiante(perfilGuardado.getIdPerfilEstudiante());
-            response.setNombreUniversidad(perfilGuardado.getNombreUniversidad());
-            response.setPresupuestoMaximo(perfilGuardado.getPresupuestoMaximo());
-            response.setMensaje("Estudiante registrado con éxito");
+            respuesta.setIdPerfilEstudiante(perfilGuardado.getIdPerfilEstudiante());
+            respuesta.setNombreUniversidad(perfilGuardado.getNombreUniversidad());
+            respuesta.setPresupuestoMaximo(perfilGuardado.getPresupuestoMaximo());
+            respuesta.setMensaje("Estudiante registrado con éxito");
 
             datosNuevos.put("idPerfilEstudiante", perfilGuardado.getIdPerfilEstudiante());
             datosNuevos.put("nombreUniversidad", perfilGuardado.getNombreUniversidad());
             datosNuevos.put("presupuestoMaximo", perfilGuardado.getPresupuestoMaximo());
 
-        } else if (dto.getNombreRol() != null && dto.getNombreRol().equalsIgnoreCase("ARRENDADOR")) {
+        } else {
             PerfilArrendadorEntity perfilArrendador = new PerfilArrendadorEntity();
             perfilArrendador.setUsuario(usuarioGuardado);
             perfilArrendador.setCuentaBancaria(dto.getCuentaBancaria());
 
             PerfilArrendadorEntity perfilGuardado = perfilArrendadorRepository.save(perfilArrendador);
-            response.setIdPerfilArrendador(perfilGuardado.getIdPerfilArrendador());
-            response.setCuentaBancaria(perfilGuardado.getCuentaBancaria());
-            response.setMensaje("Arrendador registrado con éxito");
+            respuesta.setIdPerfilArrendador(perfilGuardado.getIdPerfilArrendador());
+            respuesta.setCuentaBancaria(perfilGuardado.getCuentaBancaria());
+            respuesta.setMensaje("Arrendador registrado con éxito");
 
             datosNuevos.put("idPerfilArrendador", perfilGuardado.getIdPerfilArrendador());
             datosNuevos.put("cuentaBancaria", perfilGuardado.getCuentaBancaria());
@@ -126,23 +130,31 @@ public class UsuarioServiceImpl implements UsuarioService {
 
         auditoriaService.registrarAuditoria(auditoria);
 
-        return response;
+        return respuesta;
     }
 
     @Override
     @Transactional
     public RegistroUsuarioResponseDto iniciarSesion(LoginRequestDto dto) {
-        if (dto.getCorreoElectronico() == null || dto.getContrasena() == null) {
+        String correo = dto.getCorreoElectronico();
+        String contrasena = dto.getContrasena();
+        if (correo == null || contrasena == null) {
             throw new RuntimeException("Debe ingresar correo electrónico y contraseña.");
         }
 
-        UsuarioEntity usuario = usuarioRepository.findByCorreoElectronico(dto.getCorreoElectronico().trim())
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado con el correo: " + dto.getCorreoElectronico()));
+        UsuarioEntity usuario = usuarioRepository.buscarPorCorreo(correo.trim()).orElse(null);
+        if (usuario == null) {
+            throw new RuntimeException("Usuario no encontrado con el correo: " + correo);
+        }
 
-        String guardada = usuario.getContrasena();
-        boolean tieneHash = guardada.matches("\\{bcrypt}\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}");
-        boolean coincide = tieneHash
-                ? claves.matches(dto.getContrasena(), guardada) : dto.getContrasena().equals(guardada);
+        String contrasenaGuardada = usuario.getContrasena();
+        boolean estaCodificada = contrasenaGuardada.matches("\\{bcrypt}\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}");
+        boolean coincide;
+        if (estaCodificada) {
+            coincide = codificadorContrasenas.matches(contrasena, contrasenaGuardada);
+        } else {
+            coincide = contrasena.equals(contrasenaGuardada);
+        }
         if (!coincide) {
             throw new RuntimeException("Contraseña incorrecta.");
         }
@@ -151,88 +163,134 @@ public class UsuarioServiceImpl implements UsuarioService {
             throw new RuntimeException("Tu cuenta está desactivada.");
         }
 
-        if (!tieneHash && admiteBCrypt(dto.getContrasena())
-                && usuarioRepository.migrarContrasenaAnterior(usuario.getIdUsuario(), guardada, claves.encode(guardada)) == 0) {
-            throw new RuntimeException("Vuelve a iniciar sesión.");
+        // Las cuentas antiguas se actualizan a BCrypt al iniciar sesión.
+        if (!estaCodificada && admiteBCrypt(contrasena)) {
+            String contrasenaCodificada = codificadorContrasenas.encode(contrasenaGuardada);
+            int cuentasActualizadas = usuarioRepository.migrarContrasenaAnterior(
+                    usuario.getIdUsuario(), contrasenaGuardada, contrasenaCodificada);
+            if (cuentasActualizadas == 0) {
+                throw new RuntimeException("Vuelve a iniciar sesión.");
+            }
         }
 
         return describirCuenta(usuario);
     }
 
     private boolean admiteBCrypt(String contrasena) {
-        return contrasena != null && !contrasena.isEmpty()
-                && contrasena.getBytes(StandardCharsets.UTF_8).length <= 72;
+        if (contrasena == null || contrasena.isEmpty()) {
+            return false;
+        }
+        int longitudEnBytes = contrasena.getBytes(StandardCharsets.UTF_8).length;
+        return longitudEnBytes <= 72;
     }
 
     @Override
     @Transactional
-    public void actualizarContrasenaPropia(Long cuenta, String contrasena) {
+    public void actualizarContrasenaPropia(Long idUsuario, String contrasena) {
         if (!admiteBCrypt(contrasena)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        if (usuarioRepository.actualizarContrasenaActiva(cuenta, claves.encode(contrasena)) == 0) {
+
+        String contrasenaCodificada = codificadorContrasenas.encode(contrasena);
+        int cuentasActualizadas = usuarioRepository.actualizarContrasenaActiva(idUsuario, contrasenaCodificada);
+        if (cuentasActualizadas == 0) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
     }
 
     @Override
     @Transactional
-    public RegistroUsuarioResponseDto activarPerfil(Long cuenta, ActivarPerfilDto dto) {
-        var usuario = usuarioRepository.findByIdUsuario(cuenta)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        if (dto.tipo() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-
-        switch (dto.tipo()) {
-            case ESTUDIANTE -> {
-                if (perfilEstudianteRepository.findByUsuario_IdUsuario(cuenta).isEmpty()) {
-                    if (dto.nombreUniversidad() == null || dto.nombreUniversidad().isBlank()
-                            || dto.nombreUniversidad().length() > 255
-                            || (dto.presupuestoMaximo() != null && (dto.presupuestoMaximo().signum() <= 0
-                            || dto.presupuestoMaximo().scale() > 2
-                            || dto.presupuestoMaximo().compareTo(new java.math.BigDecimal("99999999.99")) > 0))) {
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-                    }
-                    var perfil = new PerfilEstudianteEntity();
-                    perfil.setUsuario(usuario);
-                    perfil.setNombreUniversidad(dto.nombreUniversidad().strip());
-                    perfil.setPresupuestoMaximo(dto.presupuestoMaximo());
-                    perfilEstudianteRepository.save(perfil);
-                }
-            }
-            case ARRENDADOR -> {
-                if (perfilArrendadorRepository.findByUsuario_IdUsuario(cuenta).isEmpty()) {
-                    if (dto.cuentaBancaria() == null || dto.cuentaBancaria().isBlank() || dto.cuentaBancaria().length() > 100) {
-                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-                    }
-                    var perfil = new PerfilArrendadorEntity();
-                    perfil.setUsuario(usuario);
-                    perfil.setCuentaBancaria(dto.cuentaBancaria().strip());
-                    perfilArrendadorRepository.save(perfil);
-                }
-            }
+    public RegistroUsuarioResponseDto activarPerfil(Long idUsuario, ActivarPerfilDto dto) {
+        UsuarioEntity usuario = usuarioRepository.bloquearPorId(idUsuario).orElse(null);
+        if (usuario == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
+
+        ActivarPerfilDto.Tipo tipo = dto.getTipo();
+        if (tipo == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+
+        if (tipo == ActivarPerfilDto.Tipo.ESTUDIANTE) {
+            activarPerfilEstudiante(usuario, dto);
+        } else if (tipo == ActivarPerfilDto.Tipo.ARRENDADOR) {
+            activarPerfilArrendador(usuario, dto);
+        }
+
         return describirCuenta(usuario);
     }
 
-    private RegistroUsuarioResponseDto describirCuenta(UsuarioEntity usuario) {
-        var response = new RegistroUsuarioResponseDto();
-        response.setIdUsuario(usuario.getIdUsuario());
-        response.setNombre(usuario.getNombre());
-        response.setApellido(usuario.getApellido());
-        response.setCorreoElectronico(usuario.getCorreoElectronico());
-        response.setTelefono(usuario.getTelefono());
-        var rol = usuario.getRol();
-        response.setNombreRol(rol == null ? null : rol.getNombreRol());
+    private void activarPerfilEstudiante(UsuarioEntity usuario, ActivarPerfilDto dto) {
+        if (perfilEstudianteRepository.buscarPorUsuario(usuario.getIdUsuario()).isPresent()) {
+            return;
+        }
 
-        perfilEstudianteRepository.findByUsuario_IdUsuario(usuario.getIdUsuario()).ifPresent(perfil -> {
-            response.setIdPerfilEstudiante(perfil.getIdPerfilEstudiante());
-            response.setNombreUniversidad(perfil.getNombreUniversidad());
-            response.setPresupuestoMaximo(perfil.getPresupuestoMaximo());
-        });
-        perfilArrendadorRepository.findByUsuario_IdUsuario(usuario.getIdUsuario()).ifPresent(perfil -> {
-            response.setIdPerfilArrendador(perfil.getIdPerfilArrendador());
-            response.setCuentaBancaria(perfil.getCuentaBancaria());
-        });
-        return response;
+        String universidad = dto.getNombreUniversidad();
+        if (universidad == null || universidad.isBlank() || universidad.length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+
+        BigDecimal presupuesto = dto.getPresupuestoMaximo();
+        if (presupuesto != null) {
+            BigDecimal limite = new BigDecimal("99999999.99");
+            if (presupuesto.signum() <= 0 || presupuesto.scale() > 2 || presupuesto.compareTo(limite) > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            }
+        }
+
+        PerfilEstudianteEntity perfil = new PerfilEstudianteEntity();
+        perfil.setUsuario(usuario);
+        perfil.setNombreUniversidad(universidad.strip());
+        perfil.setPresupuestoMaximo(presupuesto);
+        perfilEstudianteRepository.save(perfil);
+    }
+
+    private void activarPerfilArrendador(UsuarioEntity usuario, ActivarPerfilDto dto) {
+        if (perfilArrendadorRepository.buscarPorUsuario(usuario.getIdUsuario()).isPresent()) {
+            return;
+        }
+
+        String cuentaBancaria = dto.getCuentaBancaria();
+        if (cuentaBancaria == null || cuentaBancaria.isBlank() || cuentaBancaria.length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+
+        PerfilArrendadorEntity perfil = new PerfilArrendadorEntity();
+        perfil.setUsuario(usuario);
+        perfil.setCuentaBancaria(cuentaBancaria.strip());
+        perfilArrendadorRepository.save(perfil);
+    }
+
+    private RegistroUsuarioResponseDto describirCuenta(UsuarioEntity usuario) {
+        RegistroUsuarioResponseDto respuesta = crearRespuesta(usuario);
+        RolEntity rol = usuario.getRol();
+        if (rol != null) {
+            respuesta.setNombreRol(rol.getNombreRol());
+        }
+
+        Long idUsuario = usuario.getIdUsuario();
+        PerfilEstudianteEntity estudiante = perfilEstudianteRepository.buscarPorUsuario(idUsuario).orElse(null);
+        if (estudiante != null) {
+            respuesta.setIdPerfilEstudiante(estudiante.getIdPerfilEstudiante());
+            respuesta.setNombreUniversidad(estudiante.getNombreUniversidad());
+            respuesta.setPresupuestoMaximo(estudiante.getPresupuestoMaximo());
+        }
+
+        PerfilArrendadorEntity arrendador = perfilArrendadorRepository.buscarPorUsuario(idUsuario).orElse(null);
+        if (arrendador != null) {
+            respuesta.setIdPerfilArrendador(arrendador.getIdPerfilArrendador());
+            respuesta.setCuentaBancaria(arrendador.getCuentaBancaria());
+        }
+        return respuesta;
+    }
+
+    private RegistroUsuarioResponseDto crearRespuesta(UsuarioEntity usuario) {
+        RegistroUsuarioResponseDto respuesta = new RegistroUsuarioResponseDto();
+        respuesta.setIdUsuario(usuario.getIdUsuario());
+        respuesta.setNombre(usuario.getNombre());
+        respuesta.setApellido(usuario.getApellido());
+        respuesta.setCorreoElectronico(usuario.getCorreoElectronico());
+        respuesta.setTelefono(usuario.getTelefono());
+        return respuesta;
     }
 }

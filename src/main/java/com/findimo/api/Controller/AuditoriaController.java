@@ -5,8 +5,7 @@ import com.findimo.api.Service.AuditoriaService;
 import com.findimo.api.Service.AdministradorService;
 import jakarta.servlet.http.HttpServletRequest;
 
-import lombok.RequiredArgsConstructor;
-
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.http.CacheControl;
@@ -17,11 +16,13 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/auditorias")
-@RequiredArgsConstructor
 public class AuditoriaController {
 
-    private final AuditoriaService auditoriaService;
-    private final AdministradorService administrador;
+    @Autowired
+    private AuditoriaService auditoriaService;
+
+    @Autowired
+    private AdministradorService administrador;
 
     @GetMapping
     public ResponseEntity<List<AuditoriaResponseDto>> listarAuditorias(HttpServletRequest request) {

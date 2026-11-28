@@ -4,9 +4,12 @@ import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.findimo.api.Dto.PropiedadRequestDto;
+import com.findimo.api.Dto.CatalogosDto;
 import com.findimo.api.Dto.PropiedadResponseDto;
 
 public interface PropiedadService {
+
+	CatalogosDto obtenerCatalogos();
 
 	PropiedadResponseDto crearPropiedad(PropiedadRequestDto request, List<MultipartFile> fotos);
 

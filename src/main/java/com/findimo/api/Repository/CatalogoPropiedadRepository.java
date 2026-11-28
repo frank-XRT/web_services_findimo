@@ -1,30 +1,33 @@
 package com.findimo.api.Repository;
 
 import java.util.List;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
 
-@Repository
-public class CatalogoPropiedadRepository {
-    public record Opcion(Integer id, String nombre) {}
-    public record Catalogos(List<Opcion> tipos, List<Opcion> servicios) {}
+import com.findimo.api.Entity.ServicioEntity;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
 
-    private final JdbcClient jdbc;
+public interface CatalogoPropiedadRepository extends Repository<ServicioEntity, Integer> {
 
-    public CatalogoPropiedadRepository(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    interface Opcion {
+        Integer getId();
+        String getNombre();
     }
 
-    public Catalogos obtener() {
-        return new Catalogos(
-                jdbc.sql("""
-                    select idtipopropiedad as id, nombre from findimo.tm_tipo_propiedad
-                    where estado = true order by idtipopropiedad
-                    """).query(Opcion.class).list(),
-                jdbc.sql("""
-                    select idservicio as id, nombreservicio as nombre from findimo.tm_servicio
-                    where estado = true order by nombreservicio, idservicio
-                    """).query(Opcion.class).list()
-        );
-    }
+    @Query(value = """
+            SELECT idtipopropiedad AS id,
+                   nombre
+            FROM findimo.tm_tipo_propiedad
+            WHERE estado = true
+            ORDER BY idtipopropiedad
+            """, nativeQuery = true)
+    List<Opcion> listarTipos();
+
+    @Query(value = """
+            SELECT idservicio AS id,
+                   nombreservicio AS nombre
+            FROM findimo.tm_servicio
+            WHERE estado = true
+            ORDER BY nombreservicio, idservicio
+            """, nativeQuery = true)
+    List<Opcion> listarServicios();
 }

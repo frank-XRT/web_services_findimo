@@ -3,16 +3,19 @@ package com.findimo.api.Entity;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.CollectionTable;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
@@ -43,10 +46,6 @@ public class UsuarioEntity {
 	@Column(name = "ESTADO", nullable = false)
 	private boolean estado = true;
 
-	public boolean isEstado() {
-		return estado;
-	}
-
 	@Column(name = "FECHACREACION", insertable = false, updatable = false)
 	private LocalDateTime fechaCreacion;
 
@@ -54,14 +53,11 @@ public class UsuarioEntity {
 	@JoinColumn(name = "idRol", referencedColumnName = "idRol")
 	private RolEntity rol;
 
-	@ElementCollection
-	@CollectionTable(name = "tt_favorito_usuario", schema = "findimo", joinColumns = @JoinColumn(name = "idusuario"))
-	@Column(name = "idpropiedad", nullable = false)
-	private Set<Long> propiedadesFavoritas = new HashSet<>();
-
-	public Set<Long> getPropiedadesFavoritas() {
-		return propiedadesFavoritas;
-	}
+	@ManyToMany
+	@JoinTable(name = "tt_favorito_usuario", schema = "findimo",
+			joinColumns = @JoinColumn(name = "idusuario"),
+			inverseJoinColumns = @JoinColumn(name = "idpropiedad"))
+	private Set<PropiedadEntity> favoritos = new HashSet<>();
 
 	public UsuarioEntity() {
 	}
@@ -114,6 +110,14 @@ public class UsuarioEntity {
 		this.telefono = telefono;
 	}
 
+	public boolean isEstado() {
+		return estado;
+	}
+
+	public void setEstado(boolean estado) {
+		this.estado = estado;
+	}
+
 	public LocalDateTime getFechaCreacion() {
 		return fechaCreacion;
 	}
@@ -129,4 +133,13 @@ public class UsuarioEntity {
 	public void setRol(RolEntity rol) {
 		this.rol = rol;
 	}
+	public Set<Long> getPropiedadesFavoritas() {
+		return favoritos.stream().map(PropiedadEntity::getIdPropiedad).collect(Collectors.toSet());
+	}
+
+	@JsonIgnore
+	public Set<PropiedadEntity> getFavoritos() {
+		return favoritos;
+	}
+
 }

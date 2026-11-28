@@ -82,6 +82,8 @@ CREATE TABLE findimo.tm_propiedad (
     precio numeric(38,2) NOT NULL,
     habitaciones integer NOT NULL,
     direccion character varying(255) NOT NULL,
+    latitud double precision,
+    longitud double precision,
     distrito character varying(255) NOT NULL,
     estado boolean DEFAULT true NOT NULL,
     entorno jsonb,
@@ -497,10 +499,9 @@ CREATE TABLE findimo.tt_solicitud_alquiler (
     idpropiedad bigint NOT NULL,
     estado character varying(255) NOT NULL,
     fechacreacion timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    estado_reserva character varying(12),
     reserva_finalizada_en timestamp with time zone,
     reserva_iniciada_por_arrendador boolean DEFAULT false NOT NULL,
-    CONSTRAINT tt_solicitud_alquiler_estado_reserva_check CHECK (((estado_reserva)::text = ANY (ARRAY[('PENDIENTE'::character varying)::text, ('CONFIRMADA'::character varying)::text, ('RECHAZADA'::character varying)::text, ('FINALIZADA'::character varying)::text])))
+    CONSTRAINT tt_solicitud_alquiler_estado_check CHECK (estado IN ('PENDIENTE', 'ACEPTADA', 'CANCELADA', 'RESERVA_PENDIENTE', 'CONFIRMADA', 'RECHAZADA', 'FINALIZADA'))
 );
 
 
@@ -779,7 +780,7 @@ CREATE UNIQUE INDEX ux_resena_vivienda_por_alquiler ON findimo.tt_resena USING b
 -- Name: ux_reserva_confirmada_por_vivienda; Type: INDEX; Schema: findimo; Owner: -
 --
 
-CREATE UNIQUE INDEX ux_reserva_confirmada_por_vivienda ON findimo.tt_solicitud_alquiler USING btree (idpropiedad) WHERE ((estado_reserva)::text = 'CONFIRMADA'::text);
+CREATE UNIQUE INDEX ux_reserva_confirmada_por_vivienda ON findimo.tt_solicitud_alquiler USING btree (idpropiedad) WHERE ((estado)::text = 'CONFIRMADA'::text);
 
 
 --
