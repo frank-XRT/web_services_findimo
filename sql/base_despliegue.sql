@@ -86,6 +86,7 @@ CREATE TABLE findimo.tm_propiedad (
     longitud double precision,
     distrito character varying(255) NOT NULL,
     estado boolean DEFAULT true NOT NULL,
+    desactivada_por_arrendador boolean DEFAULT false NOT NULL,
     entorno jsonb,
     area_m2 numeric(8,2),
     idtipopropiedad integer,

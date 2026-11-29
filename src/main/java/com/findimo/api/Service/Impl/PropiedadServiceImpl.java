@@ -327,10 +327,32 @@ public class PropiedadServiceImpl implements PropiedadService {
 	}
 
 	@Override
+	@Transactional
+	public void cambiarEstadoPropio(Long idPropiedad, Long idArrendador, boolean activo) {
+		PropiedadEntity propiedad = propiedadRepository.bloquearPorIdYArrendador(idPropiedad, idArrendador)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (Boolean.TRUE.equals(propiedad.getEstado()) == activo) return;
+		if (activo && !propiedad.isDesactivadaPorArrendador()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "La vivienda fue retirada por administración.");
+		}
+		propiedad.setEstado(activo);
+		propiedad.setDesactivadaPorArrendador(!activo);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<PropiedadResponseDto> listarDelArrendador(Long idArrendador) {
+		return convertirListado(propiedadRepository.listarDelArrendador(idArrendador));
+	}
+
+	@Override
 	@Transactional(readOnly = true)
 	public List<PropiedadResponseDto> obtenerTodas() {
+		return convertirListado(propiedadRepository.listarActivas());
+	}
 
-		List<PropiedadEntity> propiedades = propiedadRepository.listarActivas();
+	private List<PropiedadResponseDto> convertirListado(List<PropiedadEntity> propiedades) {
+		if (propiedades.isEmpty()) return List.of();
 
 		List<ValoracionPropiedad> valoraciones = resenaRepository.resumirResenasPorPropiedad();
 		Map<Long, ValoracionPropiedad> valoracionPorPropiedad = new HashMap<>();
@@ -389,6 +411,7 @@ public class PropiedadServiceImpl implements PropiedadService {
 		dto.setLatitud(propiedad.getLatitud());
 		dto.setLongitud(propiedad.getLongitud());
 		dto.setEstado(propiedad.getEstado());
+		dto.setDesactivadaPorArrendador(propiedad.isDesactivadaPorArrendador());
 
 		List<LugarCercano> entorno = propiedad.getEntorno();
 		if (entorno == null) {

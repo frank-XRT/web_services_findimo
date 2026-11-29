@@ -23,6 +23,16 @@ public interface PropiedadRepository extends JpaRepository<PropiedadEntity, Long
             """)
     List<PropiedadEntity> listarActivas();
 
+    @Query("""
+            SELECT DISTINCT propiedad
+            FROM PropiedadEntity propiedad
+            LEFT JOIN FETCH propiedad.servicios
+            LEFT JOIN FETCH propiedad.perfilArrendador arrendador
+            LEFT JOIN FETCH arrendador.usuario
+            WHERE arrendador.idPerfilArrendador = :idArrendador
+            """)
+    List<PropiedadEntity> listarDelArrendador(@Param("idArrendador") Long idArrendador);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT propiedad

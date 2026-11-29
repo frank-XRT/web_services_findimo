@@ -3,13 +3,14 @@ package com.findimo.api.Controller;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import com.findimo.api.Repository.PerfilArrendadorRepository;
@@ -82,6 +83,24 @@ public class PropiedadController {
 		return propiedadService.actualizarPropiedad(idPropiedad, idArrendador, dto, fotos == null ? List.of() : fotos);
 	}
 
+	@GetMapping("/mis-viviendas")
+	public ResponseEntity<List<PropiedadResponseDto>> listarMisViviendas(HttpServletRequest request) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(propiedadService.listarDelArrendador(arrendadorAutenticado(request)));
+	}
+
+	@PatchMapping("/{idPropiedad}/desactivar")
+	public ResponseEntity<Void> desactivar(@PathVariable("idPropiedad") Long idPropiedad, HttpServletRequest request) {
+		propiedadService.cambiarEstadoPropio(idPropiedad, arrendadorAutenticado(request), false);
+		return ResponseEntity.noContent().build();
+	}
+
+	@PatchMapping("/{idPropiedad}/reactivar")
+	public ResponseEntity<Void> reactivar(@PathVariable("idPropiedad") Long idPropiedad, HttpServletRequest request) {
+		propiedadService.cambiarEstadoPropio(idPropiedad, arrendadorAutenticado(request), true);
+		return ResponseEntity.noContent().build();
+	}
+
 	private Long arrendadorAutenticado(HttpServletRequest request) {
 		var sesion = request.getSession(false);
 		if (sesion == null || !(sesion.getAttribute(UsuarioController.USUARIO_EN_SESION) instanceof Long cuenta)) {
@@ -89,14 +108,14 @@ public class PropiedadController {
 		}
 		var arrendador = arrendadores.buscarPorUsuario(cuenta)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+		if (!arrendador.getUsuario().isEstado()) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		}
 		return arrendador.getIdPerfilArrendador();
 	}
 
 	@GetMapping
-	public ResponseEntity<List<PropiedadResponseDto>> obtenerTodas(
-			@RequestParam(defaultValue = "false") boolean actualizar) {
-		return ResponseEntity.ok()
-				.header("Vercel-CDN-Cache-Control", actualizar ? "no-store" : "max-age=60")
-				.body(propiedadService.obtenerTodas());
+	public ResponseEntity<List<PropiedadResponseDto>> obtenerTodas() {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(propiedadService.obtenerTodas());
 	}
 }
