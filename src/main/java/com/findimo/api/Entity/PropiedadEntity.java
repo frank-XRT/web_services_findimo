@@ -58,6 +58,9 @@ public class PropiedadEntity {
 	@Column(name = "ESTADO")
 	private Boolean estado;
 
+	@Column(name = "desactivada_por_arrendador", nullable = false)
+	private boolean desactivadaPorArrendador;
+
 	@JdbcTypeCode(SqlTypes.JSON)
 	@Column(name = "entorno", columnDefinition = "jsonb")
 	private List<LugarCercano> entorno;
@@ -160,6 +163,14 @@ public class PropiedadEntity {
 
 	public void setDistrito(String distrito) {
 		this.distrito = distrito;
+	}
+
+	public boolean isDesactivadaPorArrendador() {
+		return desactivadaPorArrendador;
+	}
+
+	public void setDesactivadaPorArrendador(boolean desactivadaPorArrendador) {
+		this.desactivadaPorArrendador = desactivadaPorArrendador;
 	}
 
 	public Boolean getEstado() {

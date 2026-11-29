@@ -16,4 +16,8 @@ public interface PropiedadService {
 	PropiedadResponseDto actualizarPropiedad(Long idPropiedad, Long idArrendador, PropiedadRequestDto request, List<MultipartFile> fotos);
 
 	List<PropiedadResponseDto> obtenerTodas();
+
+	List<PropiedadResponseDto> listarDelArrendador(Long idArrendador);
+
+	void cambiarEstadoPropio(Long idPropiedad, Long idArrendador, boolean activo);
 }

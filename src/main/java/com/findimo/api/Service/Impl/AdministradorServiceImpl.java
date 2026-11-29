@@ -170,6 +170,7 @@ public class AdministradorServiceImpl implements AdministradorService {
         }
 
         propiedad.setEstado(nuevoEstado);
+        propiedad.setDesactivadaPorArrendador(false);
         propiedadRepository.saveAndFlush(propiedad);
         registrarEstado(idAdministrador, "propiedades", idPropiedad, estadoAnterior, nuevoEstado);
     }

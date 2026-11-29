@@ -342,6 +342,49 @@ class AdministradorTests {
                     org.hamcrest.Matchers.contains("Bicicletero")));
     }
 
+    @Test
+    void soloElDuenoPuedeDesactivarSuViviendaYSeguirViendolaEnSuListado() throws Exception {
+        MockHttpSession dueno = iniciarSesion("ARRENDADOR");
+        MockHttpSession otro = iniciarSesion("ARRENDADOR");
+        Long perfil = jdbc.sql("""
+                INSERT INTO findimo.tm_perfil_arrendador (idusuario) VALUES (:id) RETURNING idperfilarrendador
+                """).param("id", dueno.getAttribute("idUsuario")).query(Long.class).single();
+        jdbc.sql("INSERT INTO findimo.tm_perfil_arrendador (idusuario) VALUES (:id)")
+                .param("id", otro.getAttribute("idUsuario")).update();
+        Long vivienda = jdbc.sql("""
+                INSERT INTO findimo.tm_propiedad (idperfilarrendador, titulo, precio, habitaciones, direccion, distrito)
+                VALUES (:perfil, 'Vivienda para desactivar', 500, 1, 'Calle de prueba', 'Lima') RETURNING idpropiedad
+                """).param("perfil", perfil).query(Long.class).single();
+
+        String accion = "/api/propiedades/{id}/desactivar";
+        String propias = "/api/propiedades/mis-viviendas";
+        String fila = "$[?(@.idPropiedad == " + vivienda + ")]";
+        mvc.perform(patch(accion, vivienda)).andExpect(status().isUnauthorized());
+        mvc.perform(get(propias)).andExpect(status().isUnauthorized());
+        mvc.perform(patch(accion, vivienda).session(otro)).andExpect(status().isNotFound());
+
+        mvc.perform(patch(accion, vivienda).session(dueno)).andExpect(status().isNoContent());
+        entidades.flush();
+        entidades.clear();
+        mvc.perform(get(propias).session(dueno)).andExpect(status().isOk())
+                .andExpect(jsonPath(fila + ".estado").value(org.hamcrest.Matchers.contains(false)));
+        mvc.perform(get(propias).session(otro)).andExpect(status().isOk())
+                .andExpect(jsonPath(fila).isEmpty());
+        mvc.perform(get("/api/propiedades")).andExpect(status().isOk())
+                .andExpect(jsonPath(fila).isEmpty());
+        String reactivar = "/api/propiedades/{id}/reactivar";
+        mvc.perform(patch(reactivar, vivienda).session(otro)).andExpect(status().isNotFound());
+        mvc.perform(patch(reactivar, vivienda).session(dueno)).andExpect(status().isNoContent());
+        entidades.flush();
+        entidades.clear();
+        mvc.perform(get("/api/propiedades")).andExpect(status().isOk())
+                .andExpect(jsonPath(fila + ".estado").value(org.hamcrest.Matchers.contains(true)));
+
+        MockHttpSession administrador = iniciarSesion("ADMINISTRADOR");
+        cambiarEstado(administrador, "/api/admin/propiedades/" + vivienda + "/estado", false);
+        mvc.perform(patch(reactivar, vivienda).session(dueno)).andExpect(status().isConflict());
+    }
+
     private record Cuenta(String correo, String contrasena) {}
 
     private MockHttpSession iniciarSesion(String rol) throws Exception {

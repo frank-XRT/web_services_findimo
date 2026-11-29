@@ -21,6 +21,7 @@ public class PropiedadResponseDto {
 	private Double longitud;
 	private String distrito;
 	private Boolean estado;
+	private boolean desactivadaPorArrendador;
 	private boolean reservada;
 	private List<LugarCercano> entorno;
 	private List<String> serviciosPersonalizados;
@@ -119,6 +120,14 @@ public class PropiedadResponseDto {
 
 	public void setDistrito(String distrito) {
 		this.distrito = distrito;
+	}
+
+	public boolean isDesactivadaPorArrendador() {
+		return desactivadaPorArrendador;
+	}
+
+	public void setDesactivadaPorArrendador(boolean desactivadaPorArrendador) {
+		this.desactivadaPorArrendador = desactivadaPorArrendador;
 	}
 
 	public Boolean getEstado() {
