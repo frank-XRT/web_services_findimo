@@ -1,5 +1,6 @@
 package com.findimo.api.Config;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -10,10 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @Profile("cloud")
 public class AdminInicial implements ApplicationRunner {
-    private final JdbcClient jdbc;
-    public AdminInicial(JdbcClient jdbc) {
-        this.jdbc = jdbc;
-    }
+    @Autowired
+    private JdbcClient jdbc;
 
     @Override
     @Transactional

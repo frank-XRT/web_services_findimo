@@ -21,21 +21,6 @@ public interface ImagenPropiedadRepository extends JpaRepository<ImagenPropiedad
             SELECT imagen
             FROM ImagenPropiedadEntity imagen
             WHERE imagen.propiedad.idPropiedad = :idPropiedad
-            """)
-    List<ImagenPropiedadEntity> listarPorPropiedad(@Param("idPropiedad") Long idPropiedad);
-
-    @Query("""
-            SELECT imagen
-            FROM ImagenPropiedadEntity imagen
-            WHERE imagen.propiedad.idPropiedad = :idPropiedad
-              AND imagen.estado = true
-            """)
-    List<ImagenPropiedadEntity> listarActivasPorPropiedad(@Param("idPropiedad") Long idPropiedad);
-
-    @Query("""
-            SELECT imagen
-            FROM ImagenPropiedadEntity imagen
-            WHERE imagen.propiedad.idPropiedad = :idPropiedad
               AND imagen.estado = true
             ORDER BY imagen.principal DESC, imagen.idImagenPropiedad ASC
             """)

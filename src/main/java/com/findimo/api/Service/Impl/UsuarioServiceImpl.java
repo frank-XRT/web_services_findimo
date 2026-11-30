@@ -123,7 +123,6 @@ public class UsuarioServiceImpl implements UsuarioService {
 
         AuditoriaRequestDto auditoria = new AuditoriaRequestDto();
         auditoria.setIdUsuarioEditar(null);
-        auditoria.setIdUsuarioEliminar(null);
         auditoria.setDatosAnteriores(null);
         auditoria.setDatosNuevos(datosNuevos);
         auditoria.setEstado(true);
@@ -138,25 +137,21 @@ public class UsuarioServiceImpl implements UsuarioService {
     public RegistroUsuarioResponseDto iniciarSesion(LoginRequestDto dto) {
         String correo = dto.getCorreoElectronico();
         String contrasena = dto.getContrasena();
-        if (correo == null || contrasena == null) {
+        if (correo == null || correo.isBlank() || contrasena == null || contrasena.isEmpty()) {
             throw new RuntimeException("Debe ingresar correo electrónico y contraseña.");
         }
 
-        UsuarioEntity usuario = usuarioRepository.buscarPorCorreo(correo.trim()).orElse(null);
-        if (usuario == null) {
-            throw new RuntimeException("Usuario no encontrado con el correo: " + correo);
-        }
+        UsuarioEntity usuario = usuarioRepository.buscarPorCorreo(correo.trim())
+                .orElseThrow(() -> new RuntimeException("Correo o contraseña incorrectos."));
 
         String contrasenaGuardada = usuario.getContrasena();
-        boolean estaCodificada = contrasenaGuardada.matches("\\{bcrypt}\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}");
-        boolean coincide;
-        if (estaCodificada) {
-            coincide = codificadorContrasenas.matches(contrasena, contrasenaGuardada);
-        } else {
-            coincide = contrasena.equals(contrasenaGuardada);
-        }
+        boolean estaCodificada = contrasenaGuardada.startsWith("{pbkdf2@SpringSecurity_v5_8}")
+                || contrasenaGuardada.matches("\\{bcrypt}\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}");
+        boolean coincide = estaCodificada
+                ? codificadorContrasenas.matches(contrasena, contrasenaGuardada)
+                : contrasena.equals(contrasenaGuardada);
         if (!coincide) {
-            throw new RuntimeException("Contraseña incorrecta.");
+            throw new RuntimeException("Correo o contraseña incorrectos.");
         }
 
         if (!usuario.isEstado()) {

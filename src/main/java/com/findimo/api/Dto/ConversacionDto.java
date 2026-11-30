@@ -4,18 +4,18 @@ import java.time.Instant;
 
 public class ConversacionDto {
 
-    private final Long idSolicitud;
-    private final Long idPropiedad;
-    private final String vivienda;
-    private final String distrito;
-    private final String contacto;
-    private final String situacion;
-    private final boolean arrendador;
-    private final String reserva;
-    private final Instant reservaFinalizadaEn;
-    private final boolean resenaRegistrada;
-    private final boolean resenaViviendaRegistrada;
-    private final boolean reservaSolicitadaPorMi;
+    private Long idSolicitud;
+    private Long idPropiedad;
+    private String vivienda;
+    private String distrito;
+    private String contacto;
+    private String situacion;
+    private boolean arrendador;
+    private String reserva;
+    private Instant reservaFinalizadaEn;
+    private boolean resenaRegistrada;
+    private boolean resenaViviendaRegistrada;
+    private boolean reservaSolicitadaPorMi;
 
     public ConversacionDto(Long idSolicitud, Long idPropiedad, String vivienda, String distrito, String contacto,
             String situacion, boolean arrendador, String reserva, Instant reservaFinalizadaEn,

@@ -55,8 +55,8 @@ public class SeguridadConfig {
         sesion.setAllowedOrigins(origenes);
         source.registerCorsConfiguration("/api/usuarios/**", sesion);
         source.registerCorsConfiguration("/api/admin/**", sesion);
-        source.registerCorsConfiguration("/auditorias", sesion);
-        source.registerCorsConfiguration("/api/resenas/perfil", sesion);
+
+        source.registerCorsConfiguration("/api/resenas/perfil/cuenta/*", sesion);
         source.registerCorsConfiguration("/api/solicitudes-alquiler", sesion);
         source.registerCorsConfiguration("/api/mensajes/**", sesion);
         source.registerCorsConfiguration("/api/propiedades", sesion);

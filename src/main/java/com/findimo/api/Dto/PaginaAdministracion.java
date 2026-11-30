@@ -3,12 +3,12 @@ package com.findimo.api.Dto;
 import java.util.List;
 import java.util.Map;
 
-public class PaginaAdminDto {
+public class PaginaAdministracion {
 
-    private final List<Map<String, Object>> filas;
-    private final boolean haySiguiente;
+    private List<Map<String, Object>> filas;
+    private boolean haySiguiente;
 
-    public PaginaAdminDto(List<Map<String, Object>> filas, boolean haySiguiente) {
+    public PaginaAdministracion(List<Map<String, Object>> filas, boolean haySiguiente) {
         this.filas = filas;
         this.haySiguiente = haySiguiente;
     }

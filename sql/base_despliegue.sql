@@ -261,7 +261,6 @@ ALTER SEQUENCE findimo.tm_usuario_idusuario_seq OWNED BY findimo.tm_usuario.idus
 CREATE TABLE findimo.tt_auditoria (
     idauditoria bigint NOT NULL,
     idusuarioeditar bigint,
-    idusuarioeliminar bigint,
     datosanteriores jsonb,
     datosnuevos jsonb,
     fecharegistro timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,

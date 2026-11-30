@@ -4,19 +4,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.findimo.api.Entity.FotoEntity;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 public interface FotoRepository extends Repository<FotoEntity, UUID> {
-
-    @Modifying
-    @Query(value = """
-            INSERT INTO findimo.tt_foto_binaria (id, tipo, contenido)
-            VALUES (:id, :tipo, :contenido)
-            """, nativeQuery = true)
-    void guardar(@Param("id") UUID id, @Param("tipo") String tipo, @Param("contenido") byte[] contenido);
 
     @Query(value = """
             SELECT foto.*

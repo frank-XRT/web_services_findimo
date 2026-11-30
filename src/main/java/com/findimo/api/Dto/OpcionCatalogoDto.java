@@ -1,8 +1,8 @@
 package com.findimo.api.Dto;
 
 public class OpcionCatalogoDto {
-    private final Integer id;
-    private final String nombre;
+    private Integer id;
+    private String nombre;
 
     public OpcionCatalogoDto(Integer id, String nombre) {
         this.id = id;

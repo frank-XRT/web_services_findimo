@@ -1,50 +1,77 @@
 package com.findimo.api.Controller;
 
-import com.findimo.api.Service.AdministradorService;
-import com.findimo.api.Dto.PaginaAdminDto;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.SessionAttribute;
+
+import com.findimo.api.Dto.PaginaAdministracion;
+import com.findimo.api.Service.AdministradorService;
 
 @RestController
 @RequestMapping("/api/admin")
 public class AdministradorController {
+
     @Autowired
-    private AdministradorService administrador;
+    private AdministradorService administradorService;
 
-    static Long cuentaEnSesion(HttpServletRequest request) {
-        HttpSession sesion = request.getSession(false);
-        if (sesion == null) {
-            return null;
-        }
+    @PatchMapping("/usuarios/{id}/estado")
+    public ResponseEntity<Void> cambiarEstado(
+            @PathVariable("id") Long idUsuario,
+            @RequestBody CambioEstado cambio,
+            @SessionAttribute(name = UsuarioController.USUARIO_EN_SESION, required = false) Long idAdministrador) {
 
-        Object usuario = sesion.getAttribute(UsuarioController.USUARIO_EN_SESION);
-        if (usuario instanceof Long) {
-            return (Long) usuario;
-        }
+        administradorService.cambiarEstado(idAdministrador, idUsuario, cambio.getActivo());
 
-        return null;
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/usuarios/{id}/contrasena")
+    public ResponseEntity<Void> cambiarContrasena(
+            @PathVariable("id") Long idUsuario,
+            @RequestBody NuevaContrasena datos,
+            @SessionAttribute(name = UsuarioController.USUARIO_EN_SESION, required = false) Long idAdministrador) {
+
+        administradorService.cambiarContrasena(idAdministrador, idUsuario, datos.getContrasena(), datos.getConfirmacion());
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/administradores")
+    public ResponseEntity<Void> crearAdministrador(
+            @RequestBody NuevaCuenta datos,
+            @SessionAttribute(name = UsuarioController.USUARIO_EN_SESION, required = false) Long idAdministrador) {
+
+        administradorService.crearAdministrador(idAdministrador, datos.getCorreo(), datos.getContrasena());
+
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @GetMapping("/{seccion}")
+    public ResponseEntity<PaginaAdministracion> consultar(
+            @PathVariable String seccion,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "") String buscar,
+            @SessionAttribute(name = UsuarioController.USUARIO_EN_SESION, required = false) Long idAdministrador) {
+
+        PaginaAdministracion resultado = administradorService.consultar(idAdministrador, seccion, pagina, buscar);
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(resultado);
     }
 
     public static class CambioEstado {
-
         private Boolean activo;
-
-        public CambioEstado() {
-        }
 
         public Boolean getActivo() {
             return activo;
@@ -55,29 +82,9 @@ public class AdministradorController {
         }
     }
 
-    @PatchMapping("/{seccion}/{id}/estado")
-    public ResponseEntity<Void> cambiarEstado(
-            @PathVariable String seccion,
-            @PathVariable Long id,
-            @RequestBody CambioEstado cambio,
-            HttpServletRequest request) {
-
-        Long cuenta = cuentaEnSesion(request);
-
-        Boolean activo = cambio.getActivo();
-
-        administrador.cambiarEstado(cuenta, seccion, id, activo);
-
-        return ResponseEntity.noContent().build();
-    }
-
     public static class NuevaContrasena {
-
         private String contrasena;
         private String confirmacion;
-
-        public NuevaContrasena() {
-        }
 
         public String getContrasena() {
             return contrasena;
@@ -96,29 +103,9 @@ public class AdministradorController {
         }
     }
 
-    @PatchMapping("/usuarios/{id}/contrasena")
-    public ResponseEntity<Void> cambiarContrasena(
-            @PathVariable Long id,
-            @RequestBody NuevaContrasena datos,
-            HttpServletRequest request) {
-
-        Long cuenta = cuentaEnSesion(request);
-        String contrasena = datos.getContrasena();
-        String confirmacion = datos.getConfirmacion();
-
-        administrador.cambiarContrasena(cuenta, id, contrasena, confirmacion);
-
-        return ResponseEntity.noContent().build();
-    }
-
     public static class NuevaCuenta {
-
         private String correo;
         private String contrasena;
-        private String confirmacion;
-
-        public NuevaCuenta() {
-        }
 
         public String getCorreo() {
             return correo;
@@ -135,49 +122,5 @@ public class AdministradorController {
         public void setContrasena(String contrasena) {
             this.contrasena = contrasena;
         }
-
-        public String getConfirmacion() {
-            return confirmacion;
-        }
-
-        public void setConfirmacion(String confirmacion) {
-            this.confirmacion = confirmacion;
-        }
-    }
-
-    @PostMapping("/administradores")
-    public ResponseEntity<Void> crearAdministrador(
-            @RequestBody NuevaCuenta datos,
-            HttpServletRequest request) {
-
-        Long cuenta = cuentaEnSesion(request);
-
-        String correo = datos.getCorreo();
-        String contrasena = datos.getContrasena();
-        String confirmacion = datos.getConfirmacion();
-
-        administrador.crearAdministrador(
-                cuenta, correo, contrasena, confirmacion
-        );
-
-        return ResponseEntity.status(HttpStatus.CREATED).build();
-    }
-
-    @GetMapping("/{seccion}")
-    public ResponseEntity<PaginaAdminDto> consultar(
-            @PathVariable String seccion,
-            @RequestParam(defaultValue = "0") int pagina,
-            @RequestParam(defaultValue = "") String buscar,
-            HttpServletRequest request) {
-
-        Long cuenta = cuentaEnSesion(request);
-
-        PaginaAdminDto resultado = administrador.consultar(
-                cuenta, seccion, pagina, buscar
-        );
-
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(resultado);
     }
 }

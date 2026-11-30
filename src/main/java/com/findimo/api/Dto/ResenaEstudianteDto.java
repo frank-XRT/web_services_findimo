@@ -4,10 +4,10 @@ import java.time.LocalDateTime;
 
 public class ResenaEstudianteDto {
 
-    private final Long id;
-    private final Integer calificacion;
-    private final String comentario;
-    private final LocalDateTime fecha;
+    private Long id;
+    private Integer calificacion;
+    private String comentario;
+    private LocalDateTime fecha;
 
     public ResenaEstudianteDto(Long id, Integer calificacion, String comentario, LocalDateTime fecha) {
         this.id = id;

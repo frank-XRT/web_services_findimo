@@ -23,75 +23,29 @@ public interface AdministradorRepository extends Repository<UsuarioEntity, Long>
     @Query(value = "SELECT COUNT(*) FROM findimo.tt_solicitud_alquiler", nativeQuery = true)
     Long contarSolicitudes();
 
-    // Listar usuarios
+    // Buscar usuarios por correo
     @Query(value = """
-            SELECT u.idusuario AS id,
-                   u.nombre || ' ' || u.apellido AS nombre,
-                   u.correoelectronico AS correo,
-                   r.nombrerol AS rol,
-                   CASE
-                       WHEN u.estado = true THEN 'Activa'
-                       ELSE 'Inactiva'
-                   END AS estado
-            FROM findimo.tm_usuario u
-            INNER JOIN findimo.tm_rol r ON u.idrol = r.idrol
-            WHERE (:soloAdministradores = false OR r.nombrerol = 'ADMINISTRADOR')
-            ORDER BY u.idusuario DESC
+            SELECT usuario.idusuario AS id,
+                   usuario.nombre || ' ' || usuario.apellido AS nombre,
+                   usuario.correoelectronico AS correo,
+                   rol.nombrerol AS rol,
+                   usuario.estado
+            FROM findimo.tm_usuario usuario
+            INNER JOIN findimo.tm_rol rol ON usuario.idrol = rol.idrol
+            WHERE POSITION(LOWER(:buscar) IN LOWER(usuario.correoelectronico)) > 0
+            ORDER BY usuario.idusuario DESC
             LIMIT :limite
             OFFSET :desplazamiento
             """, nativeQuery = true)
-    List<Map<String, Object>> listarUsuarios(
-            @Param("soloAdministradores") boolean soloAdministradores,
-            @Param("limite") int limite,
-            @Param("desplazamiento") long desplazamiento);
-
-    // Buscar usuarios por nombre, correo o ID
-    @Query(value = """
-            SELECT u.idusuario AS id,
-                   u.nombre || ' ' || u.apellido AS nombre,
-                   u.correoelectronico AS correo,
-                   r.nombrerol AS rol,
-                   CASE
-                       WHEN u.estado = true THEN 'Activa'
-                       ELSE 'Inactiva'
-                   END AS estado
-            FROM findimo.tm_usuario u
-            INNER JOIN findimo.tm_rol r ON u.idrol = r.idrol
-            WHERE (:soloAdministradores = false OR r.nombrerol = 'ADMINISTRADOR')
-              AND (
-                  POSITION(LOWER(:buscar) IN LOWER(u.nombre || ' ' || u.apellido)) > 0
-                  OR POSITION(LOWER(:buscar) IN LOWER(u.correoelectronico)) > 0
-                  OR CAST(u.idusuario AS TEXT) = :buscar
-              )
-            ORDER BY (CAST(u.idusuario AS TEXT) = :buscar) DESC,
-                     u.idusuario DESC
-            LIMIT :limite
-            OFFSET :desplazamiento
-            """, nativeQuery = true)
-    List<Map<String, Object>> buscarUsuarios(
-            @Param("soloAdministradores") boolean soloAdministradores,
+    List<Map<String, Object>> buscarUsuariosPorCorreo(
             @Param("buscar") String buscar,
             @Param("limite") int limite,
             @Param("desplazamiento") long desplazamiento);
 
-    // Una propiedad retirada tiene prioridad sobre una reserva confirmada.
     @Query(value = """
-            SELECT propiedad.idpropiedad AS id,
-                   propiedad.titulo,
-                   propiedad.distrito,
-                   propiedad.precio,
-                   CASE
-                       WHEN NOT propiedad.estado THEN 'Retirada'
-                       WHEN EXISTS (
-                           SELECT 1
-                           FROM findimo.tt_solicitud_alquiler solicitud
-                           WHERE solicitud.idpropiedad = propiedad.idpropiedad
-                             AND solicitud.estado = 'CONFIRMADA'
-                       ) THEN 'Reservada'
-                       ELSE 'Disponible'
-                   END AS estado
-            FROM findimo.tm_propiedad propiedad
-            ORDER BY propiedad.idpropiedad DESC
+            SELECT idpropiedad AS id, titulo, distrito, precio, estado
+            FROM findimo.tm_propiedad
+            ORDER BY idpropiedad DESC
             LIMIT :limite
             OFFSET :desplazamiento
             """, nativeQuery = true)
@@ -119,24 +73,11 @@ public interface AdministradorRepository extends Repository<UsuarioEntity, Long>
     List<Map<String, Object>> listarAlquileres(@Param("limite") int limite,
             @Param("desplazamiento") long desplazamiento);
 
-    // Una reseña puede dirigirse a una persona o a una vivienda.
     @Query(value = """
-            SELECT resena.idresena AS id,
-                   concat_ws(' ', autor.nombre, autor.apellido) AS autor,
-                   COALESCE(
-                       NULLIF(concat_ws(' ', destinatario.nombre, destinatario.apellido), ''),
-                       propiedad.titulo
-                   ) AS destino,
-                   resena.calificacion,
-                   resena.comentario,
-                   CASE WHEN resena.estado THEN 'Visible' ELSE 'Oculta' END AS estado
+            SELECT concat_ws(' ', autor.nombre, autor.apellido) AS nombre,
+                   resena.comentario, resena.calificacion, resena.estado
             FROM findimo.tt_resena resena
-            JOIN findimo.tm_usuario autor
-              ON autor.idusuario = resena.idusuarioautor
-            LEFT JOIN findimo.tm_usuario destinatario
-              ON destinatario.idusuario = resena.idusuarioobjetivo
-            LEFT JOIN findimo.tm_propiedad propiedad
-              ON propiedad.idpropiedad = resena.idpropiedad
+            LEFT JOIN findimo.tm_usuario autor ON autor.idusuario = resena.idusuarioautor
             ORDER BY resena.idresena DESC
             LIMIT :limite
             OFFSET :desplazamiento

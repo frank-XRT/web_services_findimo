@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
-import com.findimo.api.Service.AlmacenFotosService;
+import com.findimo.api.Service.FotosService;
 
 import com.findimo.api.Dto.PropiedadRequestDto;
 import com.findimo.api.Dto.CatalogosDto;
@@ -53,7 +53,7 @@ public class PropiedadServiceImpl implements PropiedadService {
 	private ImagenPropiedadRepository imagenRepository;
 
 	@Autowired
-	private AlmacenFotosService almacenFotos;
+	private FotosService fotosService;
 
 	@Autowired
 	private CatalogoPropiedadRepository catalogo;
@@ -253,7 +253,7 @@ public class PropiedadServiceImpl implements PropiedadService {
 		if (fotos.isEmpty() && existentes.isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La vivienda requiere al menos una foto.");
 		}
-		List<String> rutasNuevas = almacenFotos.guardar(fotos);
+		List<String> rutasNuevas = fotosService.guardar(fotos);
 		for (int posicion = 0; posicion < rutasNuevas.size(); posicion++) {
 			ImagenPropiedadEntity imagen = new ImagenPropiedadEntity();
 			imagen.setPropiedad(propiedad);

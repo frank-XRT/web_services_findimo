@@ -16,19 +16,9 @@ public interface AuditoriaRepository extends JpaRepository<AuditoriaEntity, Long
             SELECT idauditoria AS id,
                    fecharegistro AS fecha,
                    idusuarioeditar AS id_usuario_editar,
-                   CASE
-                       WHEN datosnuevos ->> 'accion' = 'cambiar_contrasena' THEN 'Contraseña cambiada'
-                       WHEN datosnuevos ->> 'accion' = 'crear_administrador' THEN 'Administrador creado'
-                       WHEN jsonb_exists(datosnuevos, 'nombreRol') THEN 'Registro de cuenta'
-                       WHEN idusuarioeliminar IS NOT NULL THEN 'Eliminación'
-                       WHEN jsonb_exists(datosnuevos, 'activo') THEN 'Cambio de estado'
-                       WHEN idusuarioeditar IS NOT NULL THEN 'Edición'
-                       ELSE 'Evento registrado'
-                   END AS evento,
-                   datosnuevos ->> 'seccion' AS seccion,
-                   COALESCE(datosnuevos ->> 'idRegistro', datosnuevos ->> 'idUsuario') AS id_registro,
-                   datosanteriores ->> 'activo' AS estado_anterior,
-                   datosnuevos ->> 'activo' AS estado_nuevo
+                   CAST(datosanteriores AS text) AS datos_anteriores,
+                   CAST(datosnuevos AS text) AS datos_nuevos,
+                   estado
             FROM findimo.tt_auditoria
             ORDER BY idauditoria DESC
             LIMIT :limite

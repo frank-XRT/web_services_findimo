@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.findimo.api.Dto.ResenaRequestDto;
 import com.findimo.api.Dto.ResenaResponseDto;
 import com.findimo.api.Dto.ResenasPerfilDto;
 import com.findimo.api.Entity.PerfilArrendadorEntity;
@@ -16,7 +15,6 @@ import com.findimo.api.Entity.ResenaEntity;
 import com.findimo.api.Entity.UsuarioEntity;
 import com.findimo.api.Repository.PropiedadRepository;
 import com.findimo.api.Repository.ResenaRepository;
-import com.findimo.api.Repository.UsuarioRepository;
 import com.findimo.api.Service.ResenaService;
 
 @Service
@@ -24,9 +22,6 @@ public class ResenaServiceImpl implements ResenaService {
 
     @Autowired
     private ResenaRepository resenaRepository;
-
-    @Autowired
-    private UsuarioRepository usuarioRepository;
 
     @Autowired
     private PropiedadRepository propiedadRepository;
@@ -69,36 +64,6 @@ public class ResenaServiceImpl implements ResenaService {
         List<ResenaResponseDto> recibidas = convertirLista(resenasRecibidas);
         List<ResenaResponseDto> escritas = convertirLista(resenasEscritas);
         return new ResenasPerfilDto(recibidas, escritas);
-    }
-
-    @Override
-    @Transactional
-    public ResenaResponseDto registrarResena(ResenaRequestDto dto) {
-
-        UsuarioEntity usuarioAutor = usuarioRepository.getReferenceById(dto.getIdUsuarioAutor());
-
-        PropiedadEntity propiedad = null;
-
-        if (dto.getIdPropiedad() != null) {
-            propiedad = propiedadRepository.getReferenceById(dto.getIdPropiedad());
-        }
-
-        UsuarioEntity usuarioObjetivo = null;
-
-        if (dto.getIdUsuarioObjetivo() != null) {
-            usuarioObjetivo = usuarioRepository.getReferenceById(dto.getIdUsuarioObjetivo());
-        }
-
-        ResenaEntity resena = new ResenaEntity();
-        resena.setUsuarioAutor(usuarioAutor);
-        resena.setPropiedad(propiedad);
-        resena.setUsuarioObjetivo(usuarioObjetivo);
-        resena.setCalificacion(dto.getCalificacion());
-        resena.setComentario(dto.getComentario());
-        resena.setEstado(true);
-
-        ResenaEntity resenaGuardada = resenaRepository.save(resena);
-        return convertir(resenaGuardada);
     }
 
     private List<ResenaResponseDto> convertirLista(List<ResenaEntity> resenas) {

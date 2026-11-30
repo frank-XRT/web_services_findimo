@@ -42,7 +42,6 @@ class AdministradorTests {
     @Test
     void exigeUnaSesionAdministrativaYPermiteConsultarTodasLasSecciones() throws Exception {
         mvc.perform(get("/api/admin/resumen")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/auditorias")).andExpect(status().isUnauthorized());
 
         MockHttpSession estudiante = iniciarSesion("ESTUDIANTE");
         mvc.perform(get("/api/admin/resumen").session(estudiante)).andExpect(status().isForbidden());
@@ -78,78 +77,53 @@ class AdministradorTests {
                 .content("{\"activo\":false}")).andExpect(status().isForbidden());
         mvc.perform(patch(ruta).session(administrador).contentType("application/json")
                 .content("{\"activo\":false}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/admin/usuarios").session(administrador).param("buscar", cuenta.correo()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filas[0].estado").value(false));
         mvc.perform(login(cuenta)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.mensaje").value("Tu cuenta está desactivada."));
         mvc.perform(patch(ruta).session(administrador).contentType("application/json")
                 .content("{\"activo\":true}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/admin/auditoria").session(administrador))
+                .andExpect(jsonPath("$.filas[0].id_usuario_editar").value(administrador.getAttribute("idUsuario")))
+                .andExpect(jsonPath("$.filas[0].datos_anteriores").value(org.hamcrest.Matchers.containsString("\"activo\": false")))
+                .andExpect(jsonPath("$.filas[0].datos_nuevos").value(org.hamcrest.Matchers.containsString("\"activo\": true")))
+                .andExpect(jsonPath("$.filas[0].datos_nuevos").value(org.hamcrest.Matchers.containsString("\"idRegistro\": " + id)))
+                .andExpect(jsonPath("$.filas[1].datos_anteriores").value(org.hamcrest.Matchers.containsString("\"activo\": true")))
+                .andExpect(jsonPath("$.filas[1].datos_nuevos").value(org.hamcrest.Matchers.containsString("\"activo\": false")));
         entidades.clear();
         mvc.perform(login(cuenta)).andExpect(status().isOk());
 
         mvc.perform(patch("/api/admin/usuarios/" + id + "/contrasena").session(administrador)
-                .contentType("application/json").content("{\"contrasena\":\"2\",\"confirmacion\":\"3\"}"))
+                .contentType("application/json").content("{\"contrasena\":\"222222\",\"confirmacion\":\"333333\"}"))
                 .andExpect(status().isBadRequest());
-        cambiarContrasena(administrador, id, "2").andExpect(status().isNoContent());
+        cambiarContrasena(administrador, id, "222222").andExpect(status().isNoContent());
         entidades.clear();
         mvc.perform(login(cuenta)).andExpect(status().isUnauthorized());
-        mvc.perform(login(new Cuenta(cuenta.correo(), "2"))).andExpect(status().isOk());
+        mvc.perform(login(new Cuenta(cuenta.correo(), "222222"))).andExpect(status().isOk());
         mvc.perform(get("/api/admin/auditoria").session(administrador))
-                .andExpect(jsonPath("$.filas[0].evento").value("Contraseña cambiada"));
+                .andExpect(jsonPath("$.filas[0].id_usuario_editar").value(administrador.getAttribute("idUsuario")));
     }
 
     @Test
-    void buscaUsuariosPorNombreCorreoOIdAntesDePaginar() throws Exception {
+    void buscaUsuariosSoloPorCorreoAntesDePaginar() throws Exception {
         MockHttpSession administrador = iniciarSesion("ADMINISTRADOR");
         var cuenta = crearCuenta("ESTUDIANTE");
         mvc.perform(get("/api/admin/usuarios").session(administrador).param("buscar", "CUENTA de pru"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.filas[0].nombre").value("Cuenta de prueba"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.filas").isEmpty());
         mvc.perform(get("/api/admin/usuarios").session(administrador).param("buscar", cuenta.correo().substring(0, 36)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.filas.length()").value(1))
                 .andExpect(jsonPath("$.filas[0].correo").value(cuenta.correo()));
-        Long id = jdbc.sql("SELECT idusuario FROM findimo.tm_usuario WHERE correoelectronico = :correo")
-                .param("correo", cuenta.correo()).query(Long.class).single();
-        mvc.perform(get("/api/admin/usuarios").session(administrador).param("buscar", id.toString()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.filas[0].id").value(id.intValue()));
     }
 
     @Test
-    void retiraYRestauraViviendasYResenasConAuditoria() throws Exception {
+    void elPanelSoloPermiteCambiarElEstadoDeUsuarios() throws Exception {
         MockHttpSession administrador = iniciarSesion("ADMINISTRADOR");
-        var cuenta = crearCuenta("ARRENDADOR");
-        Long autor = jdbc.sql("SELECT idusuario FROM findimo.tm_usuario WHERE correoelectronico = :correo")
-                .param("correo", cuenta.correo()).query(Long.class).single();
-        Long perfil = jdbc.sql("""
-                INSERT INTO findimo.tm_perfil_arrendador (idusuario) VALUES (:autor) RETURNING idperfilarrendador
-                """).param("autor", autor).query(Long.class).single();
-        Long vivienda = jdbc.sql("""
-                INSERT INTO findimo.tm_propiedad (idperfilarrendador, titulo, precio, habitaciones, direccion, distrito)
-                VALUES (:perfil, 'Vivienda de prueba', 500, 1, 'Calle de prueba', 'Lima') RETURNING idpropiedad
-                """).param("perfil", perfil).query(Long.class).single();
-        Long resena = jdbc.sql("""
-                INSERT INTO findimo.tt_resena (idusuarioautor, idpropiedad, calificacion)
-                VALUES (:autor, :vivienda, 5) RETURNING idresena
-                """).param("autor", autor).param("vivienda", vivienda).query(Long.class).single();
-
-        String rutaVivienda = "/api/admin/propiedades/" + vivienda + "/estado";
-        String rutaResena = "/api/admin/resenas/" + resena + "/estado";
-        String opiniones = "/api/resenas/propiedad/" + vivienda;
-        cambiarEstado(administrador, rutaVivienda, false);
-        cambiarEstado(administrador, rutaResena, false);
-        mvc.perform(get("/api/admin/propiedades").session(administrador))
-                .andExpect(jsonPath("$.filas[0].estado").value("Retirada"));
-        mvc.perform(get(opiniones)).andExpect(jsonPath("$.length()").value(0));
-        mvc.perform(get("/api/admin/auditoria").session(administrador))
-                .andExpect(jsonPath("$.filas[0].evento").value("Cambio de estado"))
-                .andExpect(jsonPath("$.filas[0].seccion").value("resenas"))
-                .andExpect(jsonPath("$.filas[0].id_usuario_editar").value(administrador.getAttribute("idUsuario")))
-                .andExpect(jsonPath("$.filas[1].seccion").value("propiedades"));
-
-        cambiarEstado(administrador, rutaVivienda, true);
-        cambiarEstado(administrador, rutaResena, true);
-        mvc.perform(get("/api/admin/propiedades").session(administrador))
-                .andExpect(jsonPath("$.filas[0].estado").value("Disponible"));
-        mvc.perform(get(opiniones)).andExpect(jsonPath("$[0].idResena").value(resena.intValue()));
-        mvc.perform(get("/api/admin/auditoria").session(administrador))
-                .andExpect(jsonPath("$.filas[0].estado_nuevo").value("true"));
+        for (String seccion : new String[]{"propiedades", "resenas"}) {
+            mvc.perform(patch("/api/admin/" + seccion + "/1/estado").session(administrador)
+                    .contentType("application/json").content("{\"activo\":false}"))
+                    .andExpect(status().isNotFound());
+        }
     }
 
     private void cambiarEstado(MockHttpSession administrador, String ruta, boolean activo) throws Exception {
@@ -162,23 +136,27 @@ class AdministradorTests {
         MockHttpSession administrador = iniciarSesion("ADMINISTRADOR");
         Long idAdministrador = (Long) administrador.getAttribute("idUsuario");
         String ruta = "/api/admin/administradores";
-        var cuenta = new Cuenta(UUID.randomUUID() + "@example.test", "1");
+        var cuenta = new Cuenta(UUID.randomUUID() + "@example.test", "123456");
         String cuerpo = """
-                {"correo":"%s","contrasena":"%s","confirmacion":"%s"}
+                {"correo":"%s","contrasena":"%s"}
                 """;
-        String valido = cuerpo.formatted(cuenta.correo(), cuenta.contrasena(), cuenta.contrasena());
+        String valido = cuerpo.formatted(cuenta.correo(), cuenta.contrasena());
 
         mvc.perform(post(ruta).session(administrador).contentType("application/json")
-                .content(cuerpo.formatted(cuenta.correo(), cuenta.contrasena(), "otra-clave")))
+                .content(cuerpo.formatted(cuenta.correo(), "12345")))
                 .andExpect(status().isBadRequest());
         mvc.perform(post(ruta).session(administrador).contentType("application/json").content(valido))
                 .andExpect(status().isCreated());
         mvc.perform(post(ruta).session(administrador).contentType("application/json").content(valido))
                 .andExpect(status().isConflict());
-        mvc.perform(get(ruta).session(administrador).param("buscar", cuenta.correo()))
+        mvc.perform(get("/api/admin/usuarios").session(administrador).param("buscar", cuenta.correo()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.filas[0].correo").value(cuenta.correo()));
         mvc.perform(get("/api/admin/auditoria").session(administrador))
-                .andExpect(jsonPath("$.filas[0].evento").value("Administrador creado"));
+                .andExpect(jsonPath("$.filas[0].id_usuario_editar").value(idAdministrador.intValue()));
+        org.junit.jupiter.api.Assertions.assertEquals(1, jdbc.sql("""
+                SELECT COUNT(*) FROM findimo.tt_auditoria
+                WHERE idusuarioeditar = :administrador AND datosanteriores IS NULL AND datosnuevos IS NULL
+                """).param("administrador", idAdministrador).query(Integer.class).single());
 
         Long idNuevo = jdbc.sql("SELECT idusuario FROM findimo.tm_usuario WHERE correoelectronico = :correo")
                 .param("correo", cuenta.correo()).query(Long.class).single();
@@ -186,8 +164,8 @@ class AdministradorTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.nombreRol").value("ADMINISTRADOR"))
                 .andReturn().getRequest().getSession(false);
 
-        cambiarContrasena(nuevo, idNuevo, "3").andExpect(status().isNoContent());
-        cambiarContrasena(nuevo, idAdministrador, "4").andExpect(status().isNoContent());
+        cambiarContrasena(nuevo, idNuevo, "333333").andExpect(status().isNoContent());
+        cambiarContrasena(nuevo, idAdministrador, "444444").andExpect(status().isNoContent());
         String estadoPropio = "/api/admin/usuarios/" + idNuevo + "/estado";
         String estadoOtro = "/api/admin/usuarios/" + idAdministrador + "/estado";
         cambiarEstado(nuevo, estadoOtro, false);
@@ -196,11 +174,13 @@ class AdministradorTests {
         mvc.perform(patch(estadoPropio).session(administrador).contentType("application/json")
                 .content("{\"activo\":false}")).andExpect(status().isForbidden());
 
-        String correo = UUID.randomUUID() + "@example.test";
+        String correo = UUID.randomUUID() + "@example";
+        String contrasenaLarga = "5".repeat(80);
         mvc.perform(post(ruta).session(nuevo).contentType("application/json")
-                .content(cuerpo.formatted(correo, "5", "5"))).andExpect(status().isCreated());
+                .content(cuerpo.formatted(correo, contrasenaLarga))).andExpect(status().isCreated());
         entidades.clear();
-        mvc.perform(login(new Cuenta(cuenta.correo(), "3"))).andExpect(status().isOk());
+        mvc.perform(login(new Cuenta(correo, contrasenaLarga))).andExpect(status().isOk());
+        mvc.perform(login(new Cuenta(cuenta.correo(), "333333"))).andExpect(status().isOk());
     }
 
     private org.springframework.test.web.servlet.ResultActions cambiarContrasena(
@@ -289,12 +269,48 @@ class AdministradorTests {
         reserva(arrendador, solicitud, "CONFIRMADA").andExpect(status().isForbidden());
         reserva(estudiante, solicitud, "CONFIRMADA").andExpect(status().isOk())
                 .andExpect(jsonPath("$.reserva").value("CONFIRMADA"));
+
+        String cuentaEstudiante = "/api/mensajes/cuenta/" + estudiante.getAttribute("idUsuario");
+        String rutaEstudiante = cuentaEstudiante + "/" + solicitud;
+        String rutaArrendador = "/api/mensajes/cuenta/" + arrendador.getAttribute("idUsuario") + "/" + solicitud;
+        mvc.perform(get(cuentaEstudiante).session(estudiante)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].idSolicitud").value(solicitud.intValue()));
+        mvc.perform(get(rutaEstudiante).session(arrendador)).andExpect(status().isUnauthorized());
+        mvc.perform(post(rutaEstudiante).session(estudiante).contentType("application/json")
+                .content("{\"texto\":\"Primer mensaje\"}")).andExpect(status().isOk());
+        mvc.perform(post(rutaArrendador).session(arrendador).contentType("application/json")
+                .content("{\"texto\":\"Segundo mensaje\"}")).andExpect(status().isOk());
+        mvc.perform(get(rutaEstudiante).session(estudiante)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].texto").value("Primer mensaje"))
+                .andExpect(jsonPath("$[0].propio").value(true))
+                .andExpect(jsonPath("$[1].texto").value("Segundo mensaje"))
+                .andExpect(jsonPath("$[1].propio").value(false));
+        mvc.perform(get(rutaArrendador + "/estudiante").session(arrendador)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.universidad").value("Universidad de prueba"));
+        mvc.perform(put(rutaArrendador + "/finalizar-alquiler").session(arrendador)
+                .contentType("application/json").content("{\"codigo\":\"LIBERAR-" + solicitud + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reserva").value("FINALIZADA"));
+        mvc.perform(post(rutaEstudiante + "/resena-arrendador").session(estudiante)
+                .contentType("application/json").content("{\"calificacion\":5,\"comentario\":\"Buen trato\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.resenaRegistrada").value(true));
+        mvc.perform(get("/api/resenas/perfil/cuenta/" + estudiante.getAttribute("idUsuario")).session(estudiante))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.escritas[0].comentario").value("Buen trato"));
+
+        String favoritos = "/api/usuarios/favoritos/cuenta/" + estudiante.getAttribute("idUsuario");
+        mvc.perform(put(favoritos + "/" + vivienda).session(estudiante).param("activo", "true"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(favoritos).session(estudiante)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value(vivienda.intValue()));
+        mvc.perform(put(favoritos + "/" + vivienda).session(estudiante).param("activo", "false"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(favoritos).session(estudiante)).andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
     }
 
     private org.springframework.test.web.servlet.ResultActions reserva(MockHttpSession sesion, Long id, String estado)
             throws Exception {
-        return mvc.perform(put("/api/mensajes/" + id + "/reserva").session(sesion)
-                .param("cuenta", sesion.getAttribute("idUsuario").toString()).contentType("application/json")
+        String ruta = "/api/mensajes/cuenta/" + sesion.getAttribute("idUsuario") + "/" + id + "/reserva";
+        return mvc.perform(put(ruta).session(sesion).contentType("application/json")
                 .content("{\"estado\":\"" + estado + "\"}"));
     }
 
@@ -380,8 +396,12 @@ class AdministradorTests {
         mvc.perform(get("/api/propiedades")).andExpect(status().isOk())
                 .andExpect(jsonPath(fila + ".estado").value(org.hamcrest.Matchers.contains(true)));
 
-        MockHttpSession administrador = iniciarSesion("ADMINISTRADOR");
-        cambiarEstado(administrador, "/api/admin/propiedades/" + vivienda + "/estado", false);
+        jdbc.sql("""
+                UPDATE findimo.tm_propiedad
+                SET estado = false, desactivada_por_arrendador = false
+                WHERE idpropiedad = :idVivienda
+                """).param("idVivienda", vivienda).update();
+        entidades.clear();
         mvc.perform(patch(reactivar, vivienda).session(dueno)).andExpect(status().isConflict());
     }
 

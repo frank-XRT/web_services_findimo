@@ -3,8 +3,8 @@ package com.findimo.api.Dto;
 import java.util.List;
 
 public class CatalogosDto {
-    private final List<OpcionCatalogoDto> tipos;
-    private final List<OpcionCatalogoDto> servicios;
+    private List<OpcionCatalogoDto> tipos;
+    private List<OpcionCatalogoDto> servicios;
 
     public CatalogosDto(List<OpcionCatalogoDto> tipos, List<OpcionCatalogoDto> servicios) {
         this.tipos = tipos;

@@ -6,7 +6,6 @@ public class AuditoriaRequestDto {
 
     private Long idUsuarioEditar;
 
-    private Long idUsuarioEliminar;
 
     private Map<String, Object> datosAnteriores;
 
@@ -23,14 +22,6 @@ public class AuditoriaRequestDto {
 
     public void setIdUsuarioEditar(Long idUsuarioEditar) {
         this.idUsuarioEditar = idUsuarioEditar;
-    }
-
-    public Long getIdUsuarioEliminar() {
-        return idUsuarioEliminar;
-    }
-
-    public void setIdUsuarioEliminar(Long idUsuarioEliminar) {
-        this.idUsuarioEliminar = idUsuarioEliminar;
     }
 
     public Map<String, Object> getDatosAnteriores() {

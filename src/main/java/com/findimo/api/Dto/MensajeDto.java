@@ -4,10 +4,10 @@ import java.time.Instant;
 
 public class MensajeDto {
 
-    private final Long idMensaje;
-    private final boolean propio;
-    private final String texto;
-    private final Instant fecha;
+    private Long idMensaje;
+    private boolean propio;
+    private String texto;
+    private Instant fecha;
 
     public MensajeDto(Long idMensaje, boolean propio, String texto, Instant fecha) {
         this.idMensaje = idMensaje;

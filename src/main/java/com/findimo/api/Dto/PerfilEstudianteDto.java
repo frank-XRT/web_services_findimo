@@ -4,9 +4,9 @@ import java.util.List;
 
 public class PerfilEstudianteDto {
 
-    private final String nombre;
-    private final String universidad;
-    private final List<ResenaEstudianteDto> resenas;
+    private String nombre;
+    private String universidad;
+    private List<ResenaEstudianteDto> resenas;
 
     public PerfilEstudianteDto(String nombre, String universidad, List<ResenaEstudianteDto> resenas) {
         this.nombre = nombre;
